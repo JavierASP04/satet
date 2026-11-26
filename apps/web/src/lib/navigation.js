@@ -1,4 +1,4 @@
-import { hasPermission, PERMISSIONS, ROLES } from '@satet/shared';
+import { hasPermission, PERMISSIONS } from '@satet/shared';
 
 const P = PERMISSIONS;
 
@@ -14,12 +14,12 @@ export const NAVIGATION = [
 		items: [
 			{ label: 'Mi perfil', href: '/perfil', permission: P.PERFIL_GESTIONAR },
 			{
-				label: 'Solicitudes de expediente',
+				label: 'Solicitudes pendientes',
 				href: '/contribuyentes/pendientes',
 				permission: P.CONTRIBUYENTES_APROBAR
 			},
 			{
-				label: 'Verificadores SAREN',
+				label: 'Funcionarios',
 				href: '/usuarios/verificadores',
 				permission: P.USUARIOS_CREAR
 			}
@@ -29,24 +29,9 @@ export const NAVIGATION = [
 		module: '02',
 		label: 'Impuesto minero',
 		items: [
-			{
-				label: 'Mis declaraciones',
-				href: '/mineria',
-				permission: P.DECLARACIONES_CREAR,
-				excludeRoles: [ROLES.ADMIN_SISTEMA]
-			},
-			{
-				label: 'Nueva declaración',
-				href: '/mineria/nueva',
-				permission: P.DECLARACIONES_CREAR,
-				excludeRoles: [ROLES.ADMIN_SISTEMA]
-			},
-			{
-				label: 'Regalías',
-				href: '/mineria/regalias',
-				permission: P.DECLARACIONES_CREAR,
-				excludeRoles: [ROLES.ADMIN_SISTEMA]
-			},
+			{ label: 'Mis declaraciones', href: '/mineria', permission: P.DECLARACIONES_CREAR },
+			{ label: 'Nueva declaración', href: '/mineria/nueva', permission: P.DECLARACIONES_CREAR },
+			{ label: 'Regalías', href: '/mineria/regalias', permission: P.DECLARACIONES_CREAR },
 			{
 				label: 'Extemporáneas',
 				href: '/mineria/extemporaneas',
@@ -75,22 +60,12 @@ export const NAVIGATION = [
 		module: '04',
 		label: 'Timbres fiscales',
 		items: [
+			{ label: 'Mis timbres', href: '/timbres', permission: P.TIMBRES_COMPRAR },
+			{ label: 'Comprar timbre', href: '/timbres/comprar', permission: P.TIMBRES_COMPRAR },
 			{
-				label: 'Mis timbres',
-				href: '/timbres',
-				permission: P.TIMBRES_COMPRAR,
-				excludeRoles: [ROLES.ADMIN_SISTEMA]
-			},
-			{
-				label: 'Comprar timbre',
-				href: '/timbres/comprar',
-				permission: P.TIMBRES_COMPRAR,
-				excludeRoles: [ROLES.ADMIN_SISTEMA]
-			},
-			{
-				label: 'Timbres emitidos',
-				href: '/timbres/emitidos',
-				roles: [ROLES.ADMIN_SISTEMA]
+				label: 'Solicitudes',
+				href: '/timbres/solicitudes',
+				permission: P.TIMBRES_RESOLVER
 			}
 		]
 	},
@@ -101,14 +76,6 @@ export const NAVIGATION = [
 			{ label: 'Mis pagos', href: '/pagos/mios', permission: P.PAGOS_REGISTRAR },
 			{ label: 'Registrar pago', href: '/pagos/registrar', permission: P.PAGOS_REGISTRAR },
 			{ label: 'Conciliación', href: '/pagos/conciliacion', permission: P.PAGOS_CONCILIAR }
-		]
-	},
-	{
-		module: '06',
-		label: 'SAREN',
-		items: [
-			{ label: 'Verificar timbre', href: '/saren/verificar', permission: P.TIMBRES_CONSUMIR },
-			{ label: 'Historial', href: '/saren/historial', permission: P.TIMBRES_CONSUMIR }
 		]
 	},
 	{
@@ -126,13 +93,8 @@ export const NAVIGATION = [
 	}
 ];
 
-/**
- * @param {{ permission?: string, permissions?: string[], roles?: string[], excludeRoles?: string[] }} item
- * @param {string} role
- */
+/** @param {{ permission?: string, permissions?: string[] }} item @param {string} role */
 function itemVisible(item, role) {
-	if (item.excludeRoles?.includes(role)) return false;
-	if (item.roles?.length && !item.roles.includes(role)) return false;
 	if (item.permissions?.length) return item.permissions.some((permission) => hasPermission(role, permission));
 	return !item.permission || hasPermission(role, item.permission);
 }

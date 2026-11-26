@@ -15,9 +15,10 @@ bankAccountsRouter.post(
 	validate(controller.createAccountSchema),
 	controller.create
 );
-bankAccountsRouter.delete(
+bankAccountsRouter.patch(
 	'/:id',
 	authorize(PERMISSIONS.CUENTAS_GESTIONAR),
 	validate(controller.accountIdParamsSchema, 'params'),
-	controller.remove
+	validate(controller.updateAccountSchema),
+	controller.update
 );
