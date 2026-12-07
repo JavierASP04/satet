@@ -1,17 +1,21 @@
 <script>
 	import { flushSync, untrack } from 'svelte';
-	import { DOC_TYPES } from '@satet/shared';
+	import { DOC_TYPES, ROLES } from '@satet/shared';
 	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import EntryScreen from '#lib/components/EntryScreen.svelte';
 	import Form from '#lib/components/Form.svelte';
+	import NaturalFileFields from '#lib/components/NaturalFileFields.svelte';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import TextAreaField from '#lib/components/TextAreaField.svelte';
 	import TextField from '#lib/components/TextField.svelte';
+	import { displayedNaturalDoc, naturalDocKind } from '#lib/natural-file.js';
 
 	let { form } = $props();
 	let submitting = $state(false);
 	let step = $state(untrack(() => (form?.message ? 2 : 1)));
+	let accountKind = $state(untrack(() => form?.values?.accountKind || ROLES.CONTRIBUYENTE));
+	let docType = $state(untrack(() => displayedNaturalDoc(form?.values?.docType || '')));
 	let animating = $state(false);
 	let viewport = $state(null);
 	let reel = $state(null);
@@ -19,14 +23,27 @@
 	let filePane = $state(null);
 
 	const values = $derived(form?.values ?? {});
+	const natural = $derived(accountKind === ROLES.PERSONA_NATURAL);
+	const naturalValues = $derived({
+		documentNumber: values.documentNumber ?? '',
+		rifNumber: values.rifNumber ?? '',
+		givenNames: values.givenNames ?? '',
+		surnames: values.surnames ?? '',
+		birthDate: values.birthDate ?? '',
+		fiscalAddress: values.fiscalAddress ?? '',
+		phoneNumber: values.phoneNumber ?? ''
+	});
 	const ease = '440ms cubic-bezier(0.22, 1, 0.36, 1)';
 
-	const documents = [
-		{ value: DOC_TYPES.RIF_JURIDICO, label: 'RIF jurídico' },
-		{ value: DOC_TYPES.RIF_NATURAL, label: 'RIF natural' },
-		{ value: DOC_TYPES.CEDULA, label: 'Cédula' },
-		{ value: DOC_TYPES.PASAPORTE, label: 'Pasaporte' }
-	];
+	/** @param {string} next */
+	function chooseAccount(next) {
+		accountKind = next;
+		if (next === ROLES.PERSONA_NATURAL) {
+			docType = naturalDocKind(docType) ? displayedNaturalDoc(docType) : '';
+		}
+	}
+
+	const documents = [{ value: DOC_TYPES.RIF_JURIDICO, label: 'RIF jurídico' }];
 
 	function waitForSlide(element) {
 		return new Promise((resolve) => {
@@ -131,16 +148,18 @@
 				>
 					<div class="account">
 						<h1>Crea tu cuenta</h1>
-						<p class="lede">Dos pasos. Primero el acceso; después los datos fiscales.</p>
+						<p class="lede">Dos pasos. Primero el acceso; después el expediente.</p>
 						<SelectField
 							label="Tipo de cuenta"
 							name="accountKind"
 							required
 							options={[
-								{ value: 'CONTRIBUYENTE', label: 'Contribuyente' },
-								{ value: 'PERSONA_NATURAL', label: 'Persona natural' }
+								{ value: ROLES.CONTRIBUYENTE, label: 'Contribuyente' },
+								{ value: ROLES.PERSONA_NATURAL, label: 'Persona natural' }
 							]}
-							value={values.accountKind ?? 'CONTRIBUYENTE'}
+							value={accountKind}
+							onchange={(event) =>
+								chooseAccount(/** @type {HTMLSelectElement} */ (event.currentTarget).value)}
 						/>
 						<TextField
 							label="Correo"
@@ -176,68 +195,78 @@
 					inert={step !== 2}
 					bind:this={filePane}
 				>
+					<input type="hidden" name="accountKind" value={accountKind} />
 					<h1>Completa el expediente</h1>
 					<p class="lede">
 						La cuenta queda pendiente de aprobación. Puedes entrar de inmediato; declarar espera la revisión de Recaudación.
 					</p>
-					<SelectField
-						label="Tipo de documento"
-						name="docType"
-						required={step === 2}
-						options={documents}
-						value={values.docType ?? ''}
-					/>
-					<TextField
-						label="RIF"
-						name="rifNumber"
-						required={step === 2}
-						placeholder="J-12345678-9"
-						value={values.rifNumber ?? ''}
-					/>
-					<TextField
-						label="Razón social"
-						name="companyName"
-						required={step === 2}
-						maxlength="255"
-						span={2}
-						value={values.companyName ?? ''}
-					/>
-					<TextField
-						label="Denominación comercial"
-						name="commercialDenomination"
-						maxlength="255"
-						span={2}
-						value={values.commercialDenomination ?? ''}
-					/>
-					<TextAreaField
-						label="Dirección fiscal"
-						name="fiscalAddress"
-						required={step === 2}
-						span={2}
-						value={values.fiscalAddress ?? ''}
-					/>
-					<TextField
-						label="Teléfono"
-						name="phoneNumber"
-						required={step === 2}
-						maxlength="20"
-						value={values.phoneNumber ?? ''}
-					/>
-					<TextField
-						label="Representante legal"
-						name="legalRepresentativeName"
-						required={step === 2}
-						maxlength="255"
-						value={values.legalRepresentativeName ?? ''}
-					/>
-					<TextField
-						label="Cédula del representante"
-						name="legalRepresentativeDna"
-						required={step === 2}
-						maxlength="20"
-						span={2}
-						value={values.legalRepresentativeDna ?? ''}
-					/>
+					{#if natural}
+						<NaturalFileFields
+							{docType}
+							values={naturalValues}
+							required={step === 2}
+							onDocType={(next) => (docType = next)}
+						/>
+					{:else}
+						<SelectField
+							label="Tipo de documento"
+							name="docType"
+							required={step === 2}
+							options={documents}
+							value={DOC_TYPES.RIF_JURIDICO}
+						/>
+						<TextField
+							label="RIF"
+							name="rifNumber"
+							required={step === 2}
+							placeholder="J-12345678-9"
+							value={values.rifNumber ?? ''}
+						/>
+						<TextField
+							label="Razón social"
+							name="companyName"
+							required={step === 2}
+							maxlength="255"
+							span={2}
+							value={values.companyName ?? ''}
+						/>
+						<TextField
+							label="Denominación comercial"
+							name="commercialDenomination"
+							maxlength="255"
+							span={2}
+							value={values.commercialDenomination ?? ''}
+						/>
+						<TextAreaField
+							label="Dirección fiscal"
+							name="fiscalAddress"
+							required={step === 2}
+							span={2}
+							value={values.fiscalAddress ?? ''}
+						/>
+						<TextField
+							label="Teléfono"
+							name="phoneNumber"
+							required={step === 2}
+							maxlength="20"
+							value={values.phoneNumber ?? ''}
+						/>
+						<TextField
+							label="Representante legal"
+							name="legalRepresentativeName"
+							required={step === 2}
+							maxlength="255"
+							value={values.legalRepresentativeName ?? ''}
+						/>
+						<TextField
+							label="Cédula del representante"
+							name="legalRepresentativeDna"
+							required={step === 2}
+							maxlength="20"
+							span={2}
+							value={values.legalRepresentativeDna ?? ''}
+						/>
+					{/if}
 					<div class="actions">
 						<Button type="button" variant="ghost" disabled={animating} onclick={() => move(1)}>
 							Volver

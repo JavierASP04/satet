@@ -39,6 +39,9 @@ CREATE TABLE taxpayers (
     phone_number VARCHAR(20) NOT NULL,
     legal_representative_name VARCHAR(255) NOT NULL,
     legal_representative_dna VARCHAR(20) NOT NULL,
+    given_names VARCHAR(255),
+    surnames VARCHAR(255),
+    birth_date DATE,
     is_approved BOOLEAN DEFAULT FALSE,
     approved_by UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
@@ -53,7 +56,52 @@ CREATE TABLE bank_accounts (
     account_type tax_type NOT NULL, -- Minero, 1x1000, Timbre
     holder_name VARCHAR(255) NOT NULL DEFAULT 'Gobernación del Estado Trujillo',
     holder_rif VARCHAR(20) NOT NULL DEFAULT 'G-200001234',
+    bank_code CHAR(4),
     is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Catálogo de instituciones (código de compensación) y APIs del verificador.
+-- Las claves no van en el código: se cargan desde el módulo de bancos y salen apagadas.
+CREATE TABLE banks (
+    id UUID NOT NULL DEFAULT gen_random_uuid() UNIQUE,
+    code CHAR(4) PRIMARY KEY,
+    short_name VARCHAR(80) NOT NULL,
+    kind VARCHAR(40) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE bank_api_operations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    bank_code CHAR(4) NOT NULL REFERENCES banks(code),
+    operation VARCHAR(40) NOT NULL,
+    title VARCHAR(120) NOT NULL,
+    http_method VARCHAR(8) NOT NULL DEFAULT 'POST',
+    url VARCHAR(400),
+    is_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    moves_money BOOLEAN NOT NULL DEFAULT FALSE,
+    summary TEXT,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_by UUID REFERENCES users(id),
+    UNIQUE (bank_code, operation)
+);
+
+CREATE TABLE bank_api_secrets (
+    operation_id UUID NOT NULL REFERENCES bank_api_operations(id) ON DELETE CASCADE,
+    param_key VARCHAR(80) NOT NULL,
+    param_value TEXT NOT NULL,
+    PRIMARY KEY (operation_id, param_key)
+);
+
+CREATE TABLE bank_verifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    payment_id UUID,
+    bank_code CHAR(4) NOT NULL,
+    operation VARCHAR(40) NOT NULL,
+    reference VARCHAR(100),
+    outcome VARCHAR(40) NOT NULL,
+    detail TEXT,
+    requested_by UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -64,6 +112,14 @@ CREATE TABLE bcv_rates (
     rate_in_ved NUMERIC(12, 4) NOT NULL,
     effective_date DATE UNIQUE NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Alícuotas vigentes del impuesto minero. Si cambia la ley, el administrador las actualiza.
+CREATE TABLE mining_tax_rates (
+    activity_type mining_activity PRIMARY KEY,
+    rate_percent NUMERIC(5, 2) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_by UUID REFERENCES users(id)
 );
 
 -- 5. TABLE: MINING DECLARATIONS (MÓDULO 2)
@@ -459,4 +515,25 @@ CREATE TABLE audit_logs (
     ip_address VARCHAR(45) NOT NULL,
     user_agent TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Registro de lo que ya ocurrió: ingresos, rechazos y rutas sospechosas.
+-- No bloquea peticiones. Separado de audit_logs.
+CREATE TABLE auditoria_seguridad (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES users(id),
+    tipo VARCHAR(40) NOT NULL,
+    mensaje TEXT NOT NULL,
+    ip VARCHAR(45),
+    agente TEXT,
+    metodo VARCHAR(12),
+    url TEXT,
+    ruta TEXT,
+    recurso TEXT,
+    identificador TEXT,
+    datos JSONB NOT NULL DEFAULT '{}'::jsonb,
+    cantidad INT NOT NULL DEFAULT 1,
+    desde TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    hasta TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

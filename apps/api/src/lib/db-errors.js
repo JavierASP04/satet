@@ -16,7 +16,7 @@ export function conflictFromDb(err) {
 		});
 	}
 	if (constraint === 'taxpayers_rif_number_key') {
-		return new HttpError(409, ERROR_CODES.CONFLICT, 'Ya existe un contribuyente con ese RIF.', {
+		return new HttpError(409, ERROR_CODES.CONFLICT, 'Ya existe un expediente con ese documento.', {
 			field: 'rifNumber'
 		});
 	}

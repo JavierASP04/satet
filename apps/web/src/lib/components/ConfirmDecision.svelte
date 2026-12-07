@@ -5,16 +5,19 @@
 	/** @type {HTMLFormElement | null} */
 	let form = $state(null);
 	/** @type {HTMLElement | null} */
+	let submitter = $state(null);
+	/** @type {HTMLElement | null} */
 	let sheet = $state(null);
 	let tone = $state('ok');
 	let lead = $state('');
 	let accept = $state('Sí, continuar');
 
 	onMount(() =>
-		registerConfirm((nextForm, submitter) => {
-			const text = submitter?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+		registerConfirm((nextForm, nextSubmitter) => {
+			const text = nextSubmitter?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 			const copy = describe(text);
 			form = nextForm;
+			submitter = nextSubmitter;
 			tone = copy.tone;
 			lead = copy.lead;
 			accept = copy.accept;
@@ -65,14 +68,21 @@
 
 	function cancel() {
 		form = null;
+		submitter = null;
 	}
 
 	function proceed() {
 		const current = form;
+		const button = submitter;
 		form = null;
+		submitter = null;
 		if (!current) return;
 		current.dataset.confirmed = '1';
-		current.requestSubmit();
+		if (button instanceof HTMLButtonElement || button instanceof HTMLInputElement) {
+			current.requestSubmit(button);
+		} else {
+			current.requestSubmit();
+		}
 	}
 </script>
 

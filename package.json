@@ -17,6 +17,8 @@
 		"dev:web": "npm run dev -w @satet/web",
 		"build": "npm run build -w @satet/web",
 		"check": "npm run check --workspaces --if-present",
+		"test:security": "npm run test:security -w @satet/api",
+		"security": "node scripts/security-scan.mjs && npm run test:security -w @satet/api && npm audit --audit-level=high",
 		"format": "prettier --write .",
 		"db:up": "docker compose up -d",
 		"db:down": "docker compose down",

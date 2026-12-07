@@ -45,7 +45,8 @@
 
 	h1 {
 		margin: 0;
-		font-size: clamp(2rem, 4vw, 2.8rem);
+		font-size: clamp(1.7rem, 4vw, 2.8rem);
+		overflow-wrap: anywhere;
 	}
 
 	.head p:last-child {

@@ -24,7 +24,7 @@
 	let obligation = $state(untrack(() => form?.values?.obligation || data.prefill?.obligation || ''));
 	let amount = $state(untrack(() => form?.values?.amountPaidVed || data.prefill?.amount || ''));
 	let accountId = $state(untrack(() => form?.values?.bankAccountId || ''));
-	let originBank = $state(untrack(() => form?.values?.originBank || ''));
+	let originBankCode = $state(untrack(() => form?.values?.originBankCode || ''));
 	let reference = $state(untrack(() => form?.values?.bankReferenceNumber || ''));
 	let paymentDate = $state(untrack(() => form?.values?.paymentDate || today));
 	let voucherName = $state('');
@@ -244,7 +244,7 @@
 									oninput={(event) => (paymentDate = event.currentTarget.value)}
 								/>
 								<TextField
-									label="Monto (VED)"
+									label="Monto (VES)"
 									name="amountPaidVed"
 									type="number"
 									required

@@ -1,4 +1,17 @@
 /** @param {unknown} value */
+function toDateOnly(value) {
+	if (!value) return null;
+	if (value instanceof Date) {
+		const year = value.getFullYear();
+		const month = String(value.getMonth() + 1).padStart(2, '0');
+		const day = String(value.getDate()).padStart(2, '0');
+		return `${year}-${month}-${day}`;
+	}
+	const text = String(value);
+	return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : null;
+}
+
+/** @param {unknown} value */
 function toIso(value) {
 	if (!value) return null;
 	const date = value instanceof Date ? value : new Date(String(value));
@@ -30,6 +43,9 @@ export function toTaxpayer(row) {
 		phoneNumber: row.phone_number,
 		legalRepresentativeName: row.legal_representative_name,
 		legalRepresentativeDna: row.legal_representative_dna,
+		givenNames: row.given_names,
+		surnames: row.surnames,
+		birthDate: toDateOnly(row.birth_date),
 		isApproved: row.is_approved,
 		approvedBy: row.approved_by,
 		createdAt: toIso(row.created_at),
@@ -168,6 +184,9 @@ export function taxpayerSnapshot(row) {
 		phone_number: row.phone_number,
 		legal_representative_name: row.legal_representative_name,
 		legal_representative_dna: row.legal_representative_dna,
+		given_names: row.given_names,
+		surnames: row.surnames,
+		birth_date: toDateOnly(row.birth_date),
 		is_approved: row.is_approved,
 		approved_by: row.approved_by
 	};

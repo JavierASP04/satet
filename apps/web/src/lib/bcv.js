@@ -46,7 +46,7 @@ export function formatVed(value) {
 	return `${new Intl.NumberFormat('es-VE', {
 		minimumFractionDigits: 2,
 		maximumFractionDigits: 2
-	}).format(value)} VED`;
+	}).format(value)} VES`;
 }
 
 /** @param {string | number} value */

@@ -101,8 +101,10 @@ function columnName(index) {
 
 /** @param {string} value */
 function escapeXml(value) {
-	return String(value)
-		.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+	let text = String(value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+	// Excel ejecuta la celda si empieza por = + - o @.
+	if (/^[=+\-@]/.test(text)) text = `'${text}`;
+	return text
 		.replaceAll('&', '&amp;')
 		.replaceAll('<', '&lt;')
 		.replaceAll('>', '&gt;')

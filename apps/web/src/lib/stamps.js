@@ -1,7 +1,9 @@
 export const STAMP_STATUS_LABELS = {
+	SOLICITADO: 'Pendiente de aprobación',
 	ACTIVO: 'Activo',
 	CONSUMIDO: 'Consumido',
-	ANULADO: 'Anulado'
+	ANULADO: 'Anulado',
+	RECHAZADO: 'Rechazado'
 };
 
 /** @param {string} status */

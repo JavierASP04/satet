@@ -1,5 +1,6 @@
 import { ERROR_CODES } from '@satet/shared';
 import { HttpError } from '../../lib/http.js';
+import { getPool } from '../../db/pool.js';
 import { findCurrentBcvRate } from './bcv-rate.store.js';
 
 /** @param {string} value */
@@ -18,6 +19,17 @@ export function toBcvRate(row) {
 		effectiveDate: row.effective_date,
 		createdAt: createdAt.toISOString()
 	};
+}
+
+export async function listHistory(_req, res) {
+	const { rows } = await getPool().query(
+		`SELECT id, currency, rate_in_ved::text AS rate_in_ved,
+		        to_char(effective_date, 'YYYY-MM-DD') AS effective_date, created_at
+		 FROM bcv_rates
+		 ORDER BY effective_date ASC
+		 LIMIT 180`
+	);
+	res.json({ rates: rows.map(toBcvRate) });
 }
 
 export async function getCurrent(_req, res) {

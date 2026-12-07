@@ -4,7 +4,7 @@ import { HttpError } from '../../lib/http.js';
 import { buildXlsx } from '../../lib/xlsx.js';
 import { formatFixed } from '../../lib/present.js';
 import { sendPdf } from '../../lib/planilla.js';
-import { renderManagementPdf } from './reports.pdf.js';
+import { renderManagementPdf, renderStampPdf } from './reports.pdf.js';
 
 /** Ramos de la especificación, en ese orden. La cifra de cada uno sale de los pagos. */
 const BRANCHES = [
@@ -15,7 +15,24 @@ const BRANCHES = [
 
 const VERIFIED = `status = 'VERIFICADO' AND verified_at IS NOT NULL`;
 
-const GRAINS = new Set(['day', 'week', 'fortnight', 'month', 'year']);
+const GRAINS = new Set(['hour', 'day', 'week', 'fortnight', 'month', 'year']);
+
+const GRAIN_FILE = {
+	hour: 'hora',
+	day: 'dia',
+	week: 'semana',
+	fortnight: 'quincena',
+	month: 'mes',
+	year: 'anio'
+};
+
+const STAMP_STATUS_LABELS = {
+	SOLICITADO: 'Solicitado',
+	ACTIVO: 'Activo',
+	CONSUMIDO: 'Consumido',
+	RECHAZADO: 'Rechazado',
+	ANULADO: 'Anulado'
+};
 
 /** @param {import('express').Request['query']} query */
 export function reportRange(query) {
@@ -26,7 +43,7 @@ export function reportRange(query) {
 		throw new HttpError(
 			400,
 			ERROR_CODES.VALIDATION_ERROR,
-			'El período debe ser día, semana, quincena, mes o año.'
+			'El período debe ser hora, día, semana, quincena, mes o año.'
 		);
 	}
 	if ((from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) || (to && !/^\d{4}-\d{2}-\d{2}$/.test(to))) {
@@ -35,15 +52,20 @@ export function reportRange(query) {
 	return { grain, from, to };
 }
 
-/** @param {'day' | 'week' | 'fortnight' | 'month' | 'year' | null} grain */
-function bucketExpr(grain) {
-	if (grain === 'day') return `to_char(timezone('America/Caracas', verified_at), 'YYYY-MM-DD')`;
-	if (grain === 'week') return `to_char(timezone('America/Caracas', verified_at), 'IYYY-"W"IW')`;
+/**
+ * @param {'hour' | 'day' | 'week' | 'fortnight' | 'month' | 'year' | null} grain
+ * @param {string} [column]
+ */
+function bucketExpr(grain, column = 'verified_at') {
+	const instant = `timezone('America/Caracas', ${column})`;
+	if (grain === 'hour') return `to_char(${instant}, 'YYYY-MM-DD HH24:00')`;
+	if (grain === 'day') return `to_char(${instant}, 'YYYY-MM-DD')`;
+	if (grain === 'week') return `to_char(${instant}, 'IYYY-"W"IW')`;
 	if (grain === 'fortnight') {
-		return `to_char(timezone('America/Caracas', verified_at), 'YYYY-MM') || CASE WHEN EXTRACT(DAY FROM timezone('America/Caracas', verified_at)) <= 15 THEN '-1Q' ELSE '-2Q' END`;
+		return `to_char(${instant}, 'YYYY-MM') || CASE WHEN EXTRACT(DAY FROM ${instant}) <= 15 THEN '-1Q' ELSE '-2Q' END`;
 	}
-	if (grain === 'year') return `to_char(timezone('America/Caracas', verified_at), 'YYYY')`;
-	return `to_char(timezone('America/Caracas', verified_at), 'YYYY-MM')`;
+	if (grain === 'year') return `to_char(${instant}, 'YYYY')`;
+	return `to_char(${instant}, 'YYYY-MM')`;
 }
 
 /**
@@ -125,7 +147,7 @@ export async function loadRevenueSummary(range = { grain: null, from: null, to: 
 	}
 
 	return {
-		currency: 'VED',
+		currency: 'VES',
 		grain: range.grain ?? 'month',
 		from: range.from,
 		to: range.to,
@@ -165,8 +187,10 @@ export async function exportExcel(req, res) {
 		filters.push(`p.payment_date <= $${params.length}::date`);
 	}
 	const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+	const period = bucketExpr(range.grain, 'COALESCE(p.verified_at, p.payment_date::timestamptz)');
 	const { rows } = await getPool().query(
-		`SELECT to_char(p.payment_date, 'YYYY-MM-DD') AS payment_date,
+		`SELECT ${period} AS period,
+		        to_char(p.payment_date, 'YYYY-MM-DD') AS payment_date,
 		        t.rif_number, t.company_name, p.tax_type, p.bank_reference_number,
 		        p.origin_bank, b.bank_name, b.account_number,
 		        p.amount_paid_ved::text AS amount_paid_ved, p.status,
@@ -179,6 +203,7 @@ export async function exportExcel(req, res) {
 		params
 	);
 	const header = [
+		'Período',
 		'Fecha de pago',
 		'RIF',
 		'Contribuyente',
@@ -187,7 +212,7 @@ export async function exportExcel(req, res) {
 		'Banco de origen',
 		'Banco destino',
 		'Cuenta destino',
-		'Monto VED',
+		'Monto VES',
 		'Estado',
 		'Motivo de rechazo',
 		'Verificado en',
@@ -195,6 +220,7 @@ export async function exportExcel(req, res) {
 		'Identificador'
 	];
 	const body = rows.map((row) => [
+		row.period ?? '',
 		row.payment_date,
 		row.rif_number,
 		row.company_name,
@@ -216,7 +242,10 @@ export async function exportExcel(req, res) {
 		'Content-Type',
 		'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 	);
-	res.setHeader('Content-Disposition', 'attachment; filename="conciliacion.xlsx"');
+	res.setHeader(
+		'Content-Disposition',
+		`attachment; filename="conciliacion-${GRAIN_FILE[range.grain ?? 'month']}.xlsx"`
+	);
 	res.setHeader('Content-Length', String(file.length));
 	res.send(file);
 }
@@ -225,7 +254,55 @@ export async function exportExcel(req, res) {
 export async function exportPdf(req, res) {
 	const summary = await loadRevenueSummary(reportRange(req.query));
 	const pdf = await renderManagementPdf(summary);
-	sendPdf(res, pdf, 'informe-gestion.pdf');
+	sendPdf(res, pdf, `informe-gestion-${GRAIN_FILE[summary.grain] ?? 'mes'}.pdf`);
+}
+
+/** GET /reports/export/stamps/excel */
+export async function exportStampExcel(req, res) {
+	const range = reportRange(req.query);
+	const rows = await loadStampRows(range);
+	const header = [
+		'Período',
+		'Emitido',
+		'RIF',
+		'Contribuyente',
+		'Código',
+		'Concepto',
+		'UUID',
+		'Euros',
+		'VES',
+		'Estado'
+	];
+	const body = rows.map((row) => [
+		row.period ?? '',
+		row.issued_at ?? '',
+		row.rif_number ?? '',
+		row.company_name ?? '',
+		row.fee_code ?? '',
+		row.concept ?? '',
+		row.uuid_code ?? '',
+		money(row.amount_eur),
+		money(row.amount_ved),
+		STAMP_STATUS_LABELS[row.status] ?? row.status ?? ''
+	]);
+	const file = buildXlsx('Timbres', [header, ...body]);
+	const name = `timbres-${GRAIN_FILE[range.grain ?? 'month']}.xlsx`;
+	res.status(200);
+	res.setHeader(
+		'Content-Type',
+		'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+	);
+	res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+	res.setHeader('Content-Length', String(file.length));
+	res.send(file);
+}
+
+/** GET /reports/export/stamps/pdf */
+export async function exportStampPdf(req, res) {
+	const range = reportRange(req.query);
+	const report = await loadStampSeries(range);
+	const pdf = await renderStampPdf(report);
+	sendPdf(res, pdf, `timbres-${GRAIN_FILE[report.grain] ?? 'mes'}.pdf`);
 }
 
 /**
@@ -273,6 +350,99 @@ async function loadStampReport(range) {
 		stampsSold: sold.rows[0].sold,
 		amountCollectedVed: money(collected.rows[0].total_ved),
 		validityDays: STAMP_VALIDITY_DAYS
+	};
+}
+
+const PERIOD_LABEL = {
+	hour: 'Por hora',
+	day: 'Por día',
+	week: 'Por semana',
+	fortnight: 'Por quincena',
+	month: 'Por mes',
+	year: 'Por año'
+};
+
+/**
+ * @param {{ grain: string | null, from: string | null, to: string | null }} range
+ */
+function stampDateClause(range, params) {
+	const parts = [];
+	if (range.from) {
+		params.push(range.from);
+		parts.push(`(timezone('America/Caracas', s.created_at))::date >= $${params.length}::date`);
+	}
+	if (range.to) {
+		params.push(range.to);
+		parts.push(`(timezone('America/Caracas', s.created_at))::date <= $${params.length}::date`);
+	}
+	return parts.length ? parts.join(' AND ') : 'TRUE';
+}
+
+/**
+ * @param {{ grain: string | null, from: string | null, to: string | null }} range
+ */
+async function loadStampRows(range) {
+	const params = [];
+	const where = stampDateClause(range, params);
+	const period = bucketExpr(range.grain, 's.created_at');
+	const { rows } = await getPool().query(
+		`SELECT ${period} AS period,
+		        to_char(timezone('America/Caracas', s.created_at), 'YYYY-MM-DD HH24:MI') AS issued_at,
+		        t.rif_number, t.company_name, s.fee_code, f.concept, s.uuid_code,
+		        s.amount_eur::text AS amount_eur, s.amount_ved::text AS amount_ved, s.status
+		 FROM electronic_stamps s
+		 JOIN taxpayers t ON t.id = s.taxpayer_id
+		 LEFT JOIN fiscal_stamp_fees f ON f.code = s.fee_code
+		 WHERE ${where}
+		 ORDER BY s.created_at`,
+		params
+	);
+	return rows;
+}
+
+/**
+ * @param {{ grain: string | null, from: string | null, to: string | null }} range
+ */
+async function loadStampSeries(range) {
+	const params = [];
+	const where = stampDateClause(range, params);
+	const period = bucketExpr(range.grain, 's.created_at');
+	const [totals, buckets] = await Promise.all([
+		getPool().query(
+			`SELECT COUNT(*) FILTER (WHERE s.status IN ('ACTIVO', 'CONSUMIDO'))::int AS sold,
+			        COUNT(DISTINCT s.taxpayer_id) FILTER (WHERE s.status IN ('ACTIVO', 'CONSUMIDO'))::int AS users,
+			        COALESCE(SUM(s.amount_ved) FILTER (WHERE s.status IN ('ACTIVO', 'CONSUMIDO')), 0)::text AS total_ved
+			 FROM electronic_stamps s
+			 WHERE ${where}`,
+			params
+		),
+		getPool().query(
+			`SELECT ${period} AS bucket,
+			        COUNT(*)::int AS stamps,
+			        COUNT(DISTINCT s.taxpayer_id)::int AS users,
+			        COALESCE(SUM(s.amount_ved) FILTER (WHERE s.status IN ('ACTIVO', 'CONSUMIDO')), 0)::text AS total_ved
+			 FROM electronic_stamps s
+			 WHERE ${where}
+			 GROUP BY 1
+			 ORDER BY 1`,
+			params
+		)
+	]);
+	const grain = range.grain ?? 'month';
+	return {
+		grain,
+		periodLabel: PERIOD_LABEL[grain],
+		from: range.from,
+		to: range.to,
+		stampsSold: totals.rows[0].sold,
+		usersServed: totals.rows[0].users,
+		amountCollectedVed: money(totals.rows[0].total_ved),
+		buckets: buckets.rows.map((row) => ({
+			label: row.bucket,
+			stamps: row.stamps,
+			users: row.users,
+			totalVed: money(row.total_ved)
+		}))
 	};
 }
 

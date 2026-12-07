@@ -22,6 +22,8 @@ export const AUDIT_SUBJECTS = [
 	{ value: 'one_per_thousand_filings', label: 'Cargas del 1 x 1000' },
 	{ value: 'one_per_thousand_declarations', label: 'Declaraciones del 1 x 1000' },
 	{ value: 'bank_accounts', label: 'Cuentas bancarias' },
+	{ value: 'banks', label: 'Bancos' },
+	{ value: 'bank_api_operations', label: 'APIs bancarias' },
 	{ value: 'users', label: 'Usuarios' },
 	{ value: 'bcv_rates', label: 'Tasa del BCV' }
 ];
@@ -51,6 +53,8 @@ const SUBJECT_TITLES = {
 	one_per_thousand_filings: 'Carga del 1 x 1000',
 	one_per_thousand_declarations: 'Declaración del 1 x 1000',
 	bank_accounts: 'Cuenta bancaria',
+	banks: 'Banco',
+	bank_api_operations: 'API bancaria',
 	users: 'Usuario',
 	bcv_rates: 'Tasa del BCV'
 };
@@ -64,6 +68,8 @@ const OBJECTS = {
 	one_per_thousand_filings: 'una carga del 1 x 1000',
 	one_per_thousand_declarations: 'una declaración del 1 x 1000',
 	bank_accounts: 'una cuenta bancaria',
+	banks: 'un banco',
+	bank_api_operations: 'una API bancaria',
 	users: 'un usuario',
 	bcv_rates: 'la tasa del BCV'
 };
@@ -111,6 +117,11 @@ const LABELS = {
 	phone_number: 'Teléfono',
 	legal_representative_name: 'Representante legal',
 	legal_representative_dna: 'Documento del representante',
+	given_names: 'Nombres',
+	givenNames: 'Nombres',
+	surnames: 'Apellidos',
+	birth_date: 'Fecha de nacimiento',
+	birthDate: 'Fecha de nacimiento',
 	email: 'Correo',
 	role: 'Rol',
 	currency: 'Moneda',

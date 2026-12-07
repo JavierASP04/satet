@@ -15,7 +15,7 @@
 
 	/** @param {number} value */
 	function figure(value) {
-		return money(value).replace(/\s*VED$/, '');
+		return money(value).replace(/\s*VES$/, '');
 	}
 
 	/** @param {string} status */
@@ -64,7 +64,7 @@
 					<p class="kicker">Subtotal declarado</p>
 					<p class="amount">{figure(total)}</p>
 					<p class="unit">
-						VED · {data.declarations.length === 1
+						VES · {data.declarations.length === 1
 							? '1 declaración'
 							: `${data.declarations.length} declaraciones`}
 					</p>

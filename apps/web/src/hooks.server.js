@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { DEFAULT_SESSION_COOKIE } from '@satet/shared';
 import { apiFetch } from '#lib/server/api.js';
+import { applyWebSecurityHeaders } from '#lib/server/security-headers.js';
 import { clearSessionCookie } from '#lib/server/session.js';
 
 /** @param {typeof fetch} fetch @param {string} token */
@@ -15,27 +16,29 @@ export const handle = async ({ event, resolve }) => {
 	event.locals.taxpayer = null;
 
 	const token = event.cookies.get(DEFAULT_SESSION_COOKIE);
-	if (!token) return resolve(event);
-
-	let response;
-	try {
-		response = await profile(event.fetch, token);
-	} catch {
+	if (token) {
+		let response;
 		try {
-			await new Promise((resolve) => setTimeout(resolve, 400));
 			response = await profile(event.fetch, token);
 		} catch {
-			error(503, 'No se pudo contactar la API. Vuelve a intentar en un momento.');
+			try {
+				await new Promise((done) => setTimeout(done, 400));
+				response = await profile(event.fetch, token);
+			} catch {
+				error(503, 'No se pudo contactar la API. Vuelve a intentar en un momento.');
+			}
+		}
+
+		if (response.ok) {
+			const body = await response.json();
+			event.locals.user = body.user ?? null;
+			event.locals.taxpayer = body.taxpayer ?? null;
+		} else if (response.status === 401) {
+			clearSessionCookie(event.cookies, event.url);
 		}
 	}
 
-	if (response.ok) {
-		const body = await response.json();
-		event.locals.user = body.user ?? null;
-		event.locals.taxpayer = body.taxpayer ?? null;
-	} else if (response.status === 401) {
-		clearSessionCookie(event.cookies, event.url);
-	}
-
-	return resolve(event);
+	const page = await resolve(event);
+	applyWebSecurityHeaders(page.headers);
+	return page;
 };

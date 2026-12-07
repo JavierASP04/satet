@@ -5,13 +5,22 @@ import { sessionHeaders } from '#lib/server/session.js';
 
 export const load = async ({ fetch, cookies, parent }) => {
 	const { taxpayer } = await parent();
-	if (!taxpayer?.isApproved) return { accounts: [] };
+	let rates = null;
+	try {
+		const ratesResponse = await apiFetch(fetch, '/mining/tax-rates', {
+			headers: sessionHeaders(cookies)
+		});
+		if (ratesResponse.ok) rates = (await ratesResponse.json()).rates;
+	} catch {
+		rates = null;
+	}
+	if (!taxpayer?.isApproved) return { accounts: [], rates };
 	const response = await apiFetch(fetch, '/bank-accounts?taxType=MINERO', {
 		headers: sessionHeaders(cookies)
 	});
-	if (!response.ok) return { accounts: [] };
+	if (!response.ok) return { accounts: [], rates };
 	const body = await response.json();
-	return { accounts: body.accounts ?? [] };
+	return { accounts: body.accounts ?? [], rates };
 };
 
 export const actions = {

@@ -11,3 +11,5 @@ reportsRouter.use(authenticate, authorize(PERMISSIONS.DASHBOARD_POA));
 reportsRouter.get('/revenue-summary', controller.revenueSummary);
 reportsRouter.get('/export/excel', controller.exportExcel);
 reportsRouter.get('/export/pdf', controller.exportPdf);
+reportsRouter.get('/export/stamps/excel', controller.exportStampExcel);
+reportsRouter.get('/export/stamps/pdf', controller.exportStampPdf);

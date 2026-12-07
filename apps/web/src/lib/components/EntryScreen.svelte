@@ -114,6 +114,20 @@
 		view-transition-name: auth-org;
 	}
 
+	@media (max-width: 640px) {
+		.screen {
+			padding: 0.85rem 0.7rem;
+		}
+
+		.sheet {
+			padding: 1.15rem 1rem 1rem;
+		}
+
+		h1 {
+			font-size: 1.55rem;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.sheet {
 			transition: none;

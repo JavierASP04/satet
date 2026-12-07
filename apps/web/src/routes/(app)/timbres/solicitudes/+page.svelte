@@ -38,7 +38,7 @@
 						<tr>
 							<td>{stamp.taxpayer}</td>
 							<td>{stamp.concept ?? '—'}</td>
-							<td>{stamp.amountVed} VED</td>
+							<td>{stamp.amountVed} VES</td>
 							<td>
 								<form method="POST" use:enhance>
 									<input type="hidden" name="uuid" value={stamp.uuid} />
@@ -68,13 +68,16 @@
 
 	td form {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.4rem;
 		align-items: center;
 		margin-bottom: 0.35rem;
 	}
 
 	input[name='rejectionReason'] {
-		min-width: 12rem;
+		flex: 1 1 8rem;
+		width: min(12rem, 100%);
+		min-width: 0;
 		padding: 0.45rem 0.6rem;
 		border: 1px solid var(--line);
 		border-radius: 0.6rem;

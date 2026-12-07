@@ -46,10 +46,10 @@ function calendarDate(iso) {
 /** @param {string | number | null | undefined} value */
 function ved(value) {
 	const amount = Number(value);
-	if (!Number.isFinite(amount)) return `${value ?? ''} VED`;
+	if (!Number.isFinite(amount)) return `${value ?? ''} VES`;
 	const [whole, fraction] = amount.toFixed(2).split('.');
 	const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-	return `${grouped},${fraction} VED`;
+	return `${grouped},${fraction} VES`;
 }
 
 /** @param {string | null | undefined} iso */

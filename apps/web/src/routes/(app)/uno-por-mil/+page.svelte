@@ -53,7 +53,7 @@
 
 	/** @param {number} value */
 	function figure(value) {
-		return formatVed(value).replace(/\s*VED$/, '');
+		return formatVed(value).replace(/\s*VES$/, '');
 	}
 
 	/**
@@ -119,7 +119,7 @@
 				<article>
 					<p class="kicker">Impuesto retenido</p>
 					<p class="figure">{figure(summary.tax)}</p>
-					<p class="caption">VED · monto ejecutado / 1.000</p>
+					<p class="caption">VES · monto ejecutado / 1.000</p>
 				</article>
 				<article>
 					<p class="kicker">Órdenes</p>
@@ -544,6 +544,20 @@
 	}
 
 	@media (max-width: 720px) {
+		.summary {
+			grid-template-columns: 1fr;
+		}
+
+		.summary article {
+			min-height: 0;
+			border-left: 0;
+			border-top: 1px solid var(--line);
+		}
+
+		.summary article:first-child {
+			border-top: 0;
+		}
+
 		.actions,
 		.reject {
 			grid-template-columns: 1fr;

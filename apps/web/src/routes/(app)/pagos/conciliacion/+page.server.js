@@ -111,5 +111,38 @@ export const actions = {
 			message: 'Pago rechazado. El aviso queda en el registro del contribuyente.',
 			notice: body.notice ?? body.payment?.notice ?? null
 		};
+	},
+	consult: async ({ request, fetch, cookies }) => {
+		const data = await request.formData();
+		const body = {
+			paymentId: text(data, 'id'),
+			payerId: text(data, 'payerId').toUpperCase(),
+			payerPhone: text(data, 'payerPhone'),
+			destinationPhone: text(data, 'destinationPhone')
+		};
+		let response;
+		try {
+			response = await apiFetch(fetch, '/banks/verify', {
+				method: 'POST',
+				headers: sessionHeaders(cookies),
+				body: JSON.stringify(body)
+			});
+		} catch {
+			return fail(503, { message: 'No se pudo contactar la API.' });
+		}
+		if (!response.ok) {
+			return fail(response.status, {
+				message:
+					response.status >= 500
+						? 'No se pudo completar la operación. Revisa que la base de datos esté en marcha.'
+						: await readApiError(response, 'No se pudo consultar el banco.')
+			});
+		}
+		const result = await response.json();
+		return {
+			ok: result.outcome === 'CONFIRMADO',
+			tone: result.outcome === 'CONFIRMADO' ? 'ok' : 'warn',
+			message: result.detail
+		};
 	}
 };

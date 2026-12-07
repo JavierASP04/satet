@@ -29,4 +29,25 @@ if (!parsed.success) {
 	process.exit(1);
 }
 
+/**
+ * En producción no arranca con el secreto de desarrollo ni con la cookie en claro.
+ * @param {{ NODE_ENV: string, JWT_SECRET: string, SESSION_COOKIE_SECURE: boolean }} config
+ */
+export function productionSecretProblems(config) {
+	if (config.NODE_ENV !== 'production') return [];
+	/** @type {string[]} */
+	const problems = [];
+	if (!config.JWT_SECRET || config.JWT_SECRET === 'dev-only-secret' || config.JWT_SECRET.length < 32) {
+		problems.push('JWT_SECRET');
+	}
+	if (!config.SESSION_COOKIE_SECURE) problems.push('SESSION_COOKIE_SECURE');
+	return problems;
+}
+
+const problems = productionSecretProblems(parsed.data);
+if (problems.length) {
+	console.error('[api] Configuración insegura en producción:', problems.join(', '));
+	process.exit(1);
+}
+
 export const env = parsed.data;

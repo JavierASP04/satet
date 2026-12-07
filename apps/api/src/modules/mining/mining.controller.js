@@ -1,6 +1,6 @@
 import {
 	ERROR_CODES,
-	MINING_TAX_RATES,
+	MINING_ACTIVITIES,
 	PAYMENT_STATUS,
 	PERMISSIONS,
 	TAX_TYPES,
@@ -15,6 +15,7 @@ import { renderPlanilla, sendPdf } from '../../lib/planilla.js';
 import { toMiningDeclaration } from '../../lib/present.js';
 import { requestMeta } from '../../lib/request-meta.js';
 import { readVoucher } from '../../lib/voucher.js';
+import { loadMiningRates, saveMiningRates } from './tax-rates.js';
 
 const ZONE = 'America/Caracas';
 
@@ -196,6 +197,7 @@ export async function createDeclaration(req, res) {
 		await assertNoEarlierDebt(client, taxpayer.id, body.periodYear, body.periodMonth);
 		await assertBankReferenceAvailable(client, body.bankReferenceNumber);
 		const account = await requireBankAccount(client, body.bankAccountId, TAX_TYPES.MINERO);
+		const rates = await loadMiningRates(client);
 		const priced = await client.query(
 			`SELECT activity, material, volume, price, rate,
 			        ROUND(volume * price * rate / 100, 2)::text AS subtotal
@@ -207,7 +209,7 @@ export async function createDeclaration(req, res) {
 				lines.map((line) => line.volumeCubicMeters),
 				lines.map((line) => line.commercialValuePerUnit),
 				lines.map((line) => {
-					const rate = MINING_TAX_RATES[line.activityType];
+					const rate = rates[line.activityType];
 					if (rate == null) {
 						throw new HttpError(
 							400,
@@ -472,11 +474,57 @@ export async function downloadPdf(req, res) {
 				String(line.volumeCubicMeters),
 				String(line.commercialValuePerUnit),
 				`${line.appliedTaxRate}%`,
-				`${line.subtotalVed} VED`
+				`${line.subtotalVed} VES`
 			])
 		},
 		totalLabel: 'Total',
-		total: `${declaration.totalVed} VED`
+		total: `${declaration.totalVed} VES`
 	});
 	sendPdf(res, pdf, `mineria-${declaration.id}.pdf`);
+}
+
+export async function listTaxRates(_req, res) {
+	res.json({ rates: await loadMiningRates(getPool()) });
+}
+
+export async function updateTaxRates(req, res) {
+	const body = req.body?.rates;
+	if (!body || typeof body !== 'object') {
+		throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Indica las alícuotas.');
+	}
+	/** @type {Record<string, number>} */
+	const next = {};
+	for (const activity of Object.values(MINING_ACTIVITIES)) {
+		const value = Number(body[activity]);
+		if (!Number.isFinite(value) || value < 0 || value > 100) {
+			throw new HttpError(
+				400,
+				ERROR_CODES.VALIDATION_ERROR,
+				'Cada alícuota debe estar entre 0 y 100.'
+			);
+		}
+		next[activity] = Math.round(value * 100) / 100;
+	}
+	const client = await getPool().connect();
+	try {
+		await client.query('BEGIN');
+		const previous = await loadMiningRates(client);
+		const rates = await saveMiningRates(client, next, req.user.id);
+		await writeAudit(client, {
+			userId: req.user.id,
+			action: 'UPDATE',
+			tableAffected: 'mining_tax_rates',
+			recordId: req.user.id,
+			oldValues: previous,
+			newValues: rates,
+			...requestMeta(req)
+		});
+		await client.query('COMMIT');
+		res.json({ rates });
+	} catch (err) {
+		await client.query('ROLLBACK');
+		throw err;
+	} finally {
+		client.release();
+	}
 }

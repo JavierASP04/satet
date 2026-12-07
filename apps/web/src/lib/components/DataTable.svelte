@@ -61,4 +61,15 @@
 	.wrap :global(a:hover) {
 		text-decoration: underline;
 	}
+
+	@media (max-width: 720px) {
+		.wrap :global(th),
+		.wrap :global(td) {
+			padding: 0.65rem 0.7rem;
+		}
+
+		.wrap :global(td) {
+			overflow-wrap: anywhere;
+		}
+	}
 </style>

@@ -298,7 +298,7 @@
 								<legend>Ejecución</legend>
 								<div class="pair">
 									<TextField
-										label="Monto ejecutado (VED)"
+										label="Monto ejecutado (VES)"
 										name="executedAmountVed"
 										type="number"
 										min="0.01"
@@ -421,7 +421,7 @@
 													updateRow(index, 'entityName', event.currentTarget.value)}
 											/>
 											<TextField
-												label="Monto ejecutado (VED)"
+												label="Monto ejecutado (VES)"
 												name="executedAmountVed"
 												type="number"
 												min="0.01"

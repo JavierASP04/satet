@@ -8,6 +8,15 @@ export const load = async ({ fetch, cookies, url }) => {
 		if (value) params.set(key, value);
 	}
 	const query = params.toString();
+	let rates = [];
+	try {
+		const history = await apiFetch(fetch, '/bcv-rate/history', {
+			headers: sessionHeaders(cookies)
+		});
+		if (history.ok) rates = (await history.json()).rates ?? [];
+	} catch {
+		rates = [];
+	}
 	try {
 		const response = await apiFetch(
 			fetch,
@@ -18,6 +27,7 @@ export const load = async ({ fetch, cookies, url }) => {
 		if (!response.ok) {
 			return {
 				summary: null,
+				rates,
 				query: query ? `?${query}` : '',
 				error:
 					response.status >= 500
@@ -26,8 +36,8 @@ export const load = async ({ fetch, cookies, url }) => {
 			};
 		}
 		const summary = await response.json();
-		return { summary, query: query ? `?${query}` : '', error: null };
+		return { summary, rates, query: query ? `?${query}` : '', error: null };
 	} catch {
-		return { summary: null, query: '', error: 'No se pudo contactar la API.' };
+		return { summary: null, rates, query: '', error: 'No se pudo contactar la API.' };
 	}
 };

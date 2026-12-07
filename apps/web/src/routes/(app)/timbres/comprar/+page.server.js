@@ -5,6 +5,11 @@ import { rememberIssuedStamp } from '#lib/server/issued-stamps.js';
 import { sessionHeaders } from '#lib/server/session.js';
 import { stampQrDataUrl } from '#lib/server/stamp-qr.js';
 
+/** @param {string | undefined} status */
+function stampReleased(status) {
+	return status === 'ACTIVO' || status === 'CONSUMIDO';
+}
+
 export const load = async ({ fetch, cookies }) => {
 	const rate = await loadCurrentRate(fetch, cookies);
 	try {
@@ -51,12 +56,16 @@ export const actions = {
 			const body = await response.json();
 			const stamp = body.stamp ?? null;
 			if (stamp) rememberIssuedStamp(cookies, url, stamp);
+			const released = stampReleased(stamp?.status);
+			const { qrPayload, ...visible } = stamp ?? {};
 			return {
 				ok: true,
 				feeCode,
-				message: 'Timbre emitido. Ya puedes descargar el PDF.',
-				stamp,
-				qrDataUrl: stamp ? await stampQrDataUrl(stamp.qrPayload) : null
+				message: released
+					? 'Timbre aprobado. Ya puedes ver el QR y la planilla.'
+					: 'Timbre solicitado. El QR y la planilla aparecen cuando administración apruebe el pago.',
+				stamp: stamp ? visible : null,
+				qrDataUrl: released ? await stampQrDataUrl(qrPayload) : null
 			};
 		} catch {
 			return fail(503, { feeCode, message: 'No se pudo contactar la API. Vuelve a intentar.' });

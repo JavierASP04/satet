@@ -63,7 +63,13 @@
 							<td>
 								<span class="pill {tone(stamp.status)}">{stampStatusLabel(stamp.status)}</span>
 							</td>
-							<td><a href="/timbres/{stamp.uuid}/pdf">PDF</a></td>
+							<td>
+								{#if stamp.status === 'ACTIVO' || stamp.status === 'CONSUMIDO'}
+									<a href="/timbres/{stamp.uuid}/pdf">Planilla</a>
+								{:else}
+									<span class="meta">Sin planilla</span>
+								{/if}
+							</td>
 						</tr>
 					{/each}
 				</tbody>

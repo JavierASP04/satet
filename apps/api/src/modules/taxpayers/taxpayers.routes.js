@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { PERMISSIONS } from '@satet/shared';
-import { taxpayerProfileSchema } from '../auth/auth.schema.js';
+import { PERMISSIONS, ROLES } from '@satet/shared';
+import { naturalTaxpayerSchema, taxpayerProfileSchema } from '../auth/auth.schema.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
@@ -12,11 +12,15 @@ export const taxpayersRouter = Router();
 taxpayersRouter.use(authenticate);
 
 taxpayersRouter.get('/profile', authorize(PERMISSIONS.PERFIL_GESTIONAR), controller.getProfile);
-taxpayersRouter.get('/alerts', authorize(PERMISSIONS.PERFIL_GESTIONAR), controller.listAlerts);
+taxpayersRouter.get('/alerts', controller.listAlerts);
 taxpayersRouter.put(
 	'/profile',
 	authorize(PERMISSIONS.PERFIL_GESTIONAR),
-	validate(taxpayerProfileSchema),
+	(req, res, next) => {
+		const schema =
+			req.user?.role === ROLES.PERSONA_NATURAL ? naturalTaxpayerSchema : taxpayerProfileSchema;
+		return validate(schema)(req, res, next);
+	},
 	controller.updateProfile
 );
 taxpayersRouter.get(

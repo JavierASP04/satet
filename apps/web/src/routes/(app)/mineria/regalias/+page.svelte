@@ -69,6 +69,7 @@
 			<section class="editor">
 				<Form
 					method="POST"
+					action="?/create"
 					enctype="multipart/form-data"
 					submit={() => {
 						submitting = true;

@@ -22,3 +22,9 @@ bankAccountsRouter.patch(
 	validate(controller.updateAccountSchema),
 	controller.update
 );
+bankAccountsRouter.delete(
+	'/:id',
+	authorize(PERMISSIONS.CUENTAS_GESTIONAR),
+	validate(controller.accountIdParamsSchema, 'params'),
+	controller.remove
+);

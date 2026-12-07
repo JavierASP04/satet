@@ -72,7 +72,7 @@
 		{#if form?.ok && form.stamp}
 			<section class="issued">
 				<div>
-					<p class="kicker">Timbre emitido</p>
+					<p class="kicker">{form.qrDataUrl ? 'Timbre aprobado' : 'Timbre solicitado'}</p>
 					<h2>{form.stamp.concept}</h2>
 					<p class="serial">{form.stamp.feeCode} · {form.stamp.uuid}</p>
 					<dl>
@@ -106,16 +106,23 @@
 						</div>
 					</dl>
 					<div class="actions">
-						<Button href="/timbres/{form.stamp.uuid}/pdf">Descargar PDF</Button>
+						{#if form.qrDataUrl}
+							<Button href="/timbres/{form.stamp.uuid}/pdf">Ver planilla</Button>
+						{/if}
 						<Button href="/pagos/registrar?timbre={form.stamp.uuid}">Registrar el pago</Button>
 						<Button href="/timbres" variant="ghost">Ver en mis timbres</Button>
 						<Button href="/timbres/comprar" variant="ghost">Emitir otro</Button>
 					</div>
+					{#if !form.qrDataUrl}
+						<p class="serial">
+							El código QR y la planilla se muestran cuando administración apruebe el pago.
+						</p>
+					{/if}
 				</div>
 				{#if form.qrDataUrl}
 					<figure>
 						<img src={form.qrDataUrl} alt="Código QR del timbre {form.stamp.uuid}" />
-						<figcaption>El QR que el servicio incluye en el PDF.</figcaption>
+						<figcaption>El QR de la planilla, disponible porque el pago ya fue aprobado.</figcaption>
 					</figure>
 				{/if}
 			</section>

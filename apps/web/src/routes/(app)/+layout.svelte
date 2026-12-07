@@ -1,13 +1,26 @@
 <script>
 	import { page } from '$app/state';
 	import { APP_NAME, ROLE_LABELS } from '@satet/shared';
-	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
-	import { visibleNavigation } from '#lib/navigation.js';
+	import Notifications from '#lib/components/Notifications.svelte';
+	import ConfirmDecision from '#lib/components/ConfirmDecision.svelte';
+	import { homeFor, visibleNavigation } from '#lib/navigation.js';
 
 	let { data, children } = $props();
 	const groups = $derived(visibleNavigation(data.user.role));
+	const home = $derived(homeFor(data.user.role));
 	let forced = $state(/** @type {Record<string, boolean>} */ ({}));
+	let menuOpen = $state(false);
+
+	$effect(() => {
+		page.url.pathname;
+		menuOpen = false;
+	});
+
+	/** @param {KeyboardEvent} event */
+	function onKey(event) {
+		if (event.key === 'Escape') menuOpen = false;
+	}
 
 	/**
 	 * @param {string} pathname
@@ -62,9 +75,14 @@
 	});
 </script>
 
-<div class="shell">
-	<aside>
-		<a class="brand" href="/panel">
+<svelte:window onkeydown={onKey} />
+
+<div class="shell" class:menu-open={menuOpen}>
+	{#if menuOpen}
+		<button class="scrim" type="button" aria-label="Cerrar menú" onclick={() => (menuOpen = false)}></button>
+	{/if}
+	<aside id="app-menu">
+		<a class="brand" href={home}>
 			<span class="mark">S</span>
 			<span>
 				<strong>{APP_NAME}</strong>
@@ -109,6 +127,16 @@
 
 	<div class="workspace">
 		<header class="topbar">
+			<button
+				class="menu-toggle"
+				type="button"
+				aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+				aria-expanded={menuOpen}
+				aria-controls="app-menu"
+				onclick={() => (menuOpen = !menuOpen)}
+			>
+				<span class="bars" aria-hidden="true"></span>
+			</button>
 			<div class="who">
 				<span class="avatar" aria-hidden="true">{data.user.email.slice(0, 1).toUpperCase()}</span>
 				<div>
@@ -116,29 +144,18 @@
 					<p>{ROLE_LABELS[data.user.role] ?? data.user.role}</p>
 				</div>
 			</div>
+			<Notifications items={data.notifications ?? []} account={data.user.id} />
 			<Button href="/manual" variant="ghost">Manual</Button>
 			<form method="POST" action="/salir">
 				<Button type="submit" variant="ghost">Cerrar sesión</Button>
 			</form>
 		</header>
 
-		{#if data.taxpayer && !data.taxpayer.isApproved}
-			<div class="banner">
-				<Alert tone="warn">
-					El expediente de {data.taxpayer.companyName} está pendiente de aprobación. Puedes consultar tu perfil; las declaraciones y los timbres se habilitan al aprobarlo.
-				</Alert>
-			</div>
-		{/if}
-		{#each data.alerts ?? [] as alert (`${alert.kind}-${alert.message}`)}
-			<div class="banner">
-				<Alert tone={alert.kind === 'VENCIDO' ? 'danger' : 'warn'}>{alert.message}</Alert>
-			</div>
-		{/each}
-
 		<main>
 			{@render children()}
 		</main>
 	</div>
+	<ConfirmDecision />
 </div>
 
 <style>
@@ -258,9 +275,10 @@
 
 	nav a {
 		display: block;
-		padding: 0.45rem 0.75rem;
+		padding: 0.22rem 0.6rem;
 		border-radius: 999px;
 		color: inherit;
+		font-size: 0.8rem;
 		text-decoration: none;
 	}
 
@@ -322,43 +340,141 @@
 		font-size: 0.82rem;
 	}
 
-	.banner {
-		margin-bottom: 0.9rem;
-	}
-
 	main {
 		padding: 0.2rem 0.15rem 1.5rem;
+	}
+
+	.menu-toggle,
+	.scrim {
+		display: none;
+	}
+
+	.bars,
+	.bars::before,
+	.bars::after {
+		display: block;
+		width: 1rem;
+		height: 2px;
+		border-radius: 1px;
+		background: currentColor;
+	}
+
+	.bars {
+		position: relative;
+	}
+
+	.bars::before,
+	.bars::after {
+		content: '';
+		position: absolute;
+		left: 0;
+	}
+
+	.bars::before {
+		top: -5px;
+	}
+
+	.bars::after {
+		top: 5px;
 	}
 
 	@media (max-width: 900px) {
 		.shell {
 			display: block;
-			padding: 0.6rem;
+			padding: 0.55rem;
+		}
+
+		.menu-toggle {
+			display: inline-grid;
+			flex: none;
+			width: 2.5rem;
+			height: 2.5rem;
+			place-items: center;
+			border: 1px solid var(--line);
+			border-radius: 999px;
+			background: #fff;
+			color: var(--wine-deep);
+			cursor: pointer;
+		}
+
+		.scrim {
+			display: block;
+			position: fixed;
+			z-index: 35;
+			inset: 0;
+			border: 0;
+			background: rgb(15 46 34 / 0.45);
+			cursor: pointer;
+		}
+
+		aside {
+			position: fixed;
+			z-index: 40;
+			top: 0.55rem;
+			left: 0.55rem;
+			width: min(18.5rem, calc(100% - 1.1rem));
+			height: calc(100dvh - 1.1rem);
+			transform: translateX(calc(-100% - 1.2rem));
+			transition: transform 0.18s ease;
+		}
+
+		.menu-open aside {
+			transform: none;
+		}
+
+		nav a {
+			padding: 0.5rem 0.75rem;
+			font-size: 0.92rem;
+		}
+
+		.topbar {
+			flex-wrap: nowrap;
+			justify-content: flex-start;
+			gap: 0.4rem;
+			overflow-x: auto;
+			border-radius: 1.2rem;
+		}
+
+		.topbar > * {
+			flex: none;
+		}
+
+		.topbar :global(.btn) {
+			min-height: 2.35rem;
+			padding: 0.35rem 0.7rem;
+		}
+
+		.who {
+			min-width: 0;
+			margin-right: auto;
+		}
+
+		.who p {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.who p:first-child {
+			max-width: 11rem;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.who p {
+			display: none;
+		}
+	}
+
+	@media print {
+		.menu-toggle,
+		.scrim {
+			display: none !important;
 		}
 
 		aside {
 			position: static;
-			height: auto;
-			margin-bottom: 0.8rem;
-		}
-
-		nav {
-			display: flex;
-			gap: 0.75rem;
-			overflow-x: auto;
-		}
-
-		.group {
-			min-width: max-content;
-		}
-
-		.group p,
-		.group button {
-			margin-top: 0;
-		}
-
-		.topbar {
-			justify-content: space-between;
+			transform: none;
 		}
 	}
 </style>

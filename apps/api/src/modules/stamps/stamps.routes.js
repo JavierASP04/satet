@@ -21,6 +21,13 @@ stampsRouter.post(
 	controller.purchase
 );
 stampsRouter.get('/pending', authorize(PERMISSIONS.TIMBRES_RESOLVER), controller.listPending);
+stampsRouter.get('/mine', authorize(PERMISSIONS.TIMBRES_COMPRAR), controller.listMine);
+stampsRouter.get(
+	'/:uuid',
+	authorize(PERMISSIONS.TIMBRES_COMPRAR),
+	validate(stampUuidParamsSchema, 'params'),
+	controller.show
+);
 stampsRouter.post(
 	'/:uuid/resolve',
 	authorize(PERMISSIONS.TIMBRES_RESOLVER),

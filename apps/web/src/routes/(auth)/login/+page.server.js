@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { homeFor } from '#lib/navigation.js';
 import { apiFetch, readApiError, serviceMessage } from '#lib/server/api.js';
 import { adoptSessionCookie } from '#lib/server/session.js';
 
@@ -42,6 +43,7 @@ export const actions = {
 			return fail(502, { email, message: 'La API no entregó la sesión.' });
 		}
 
-		redirect(303, '/panel');
+		const body = await response.json();
+		redirect(303, homeFor(body.user?.role));
 	}
 };

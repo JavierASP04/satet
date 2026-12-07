@@ -7,6 +7,7 @@
 	import { confirmSubmit } from '#lib/confirm-decision.js';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import TextAreaField from '#lib/components/TextAreaField.svelte';
+	import TextField from '#lib/components/TextField.svelte';
 	import { formatCalendarDate } from '#lib/one-per-thousand.js';
 	import { SUBJECT_LABELS, TAX_LABELS, formatVedText, paymentStatusLabel, paymentTone } from '#lib/payments.js';
 
@@ -29,6 +30,7 @@
 	];
 
 	let openId = $state('');
+	let consultId = $state('');
 	const payments = $derived(sortPayments(data.payments, data.order));
 	const countLabel = $derived(
 		payments.length === 1 ? '1 pago pendiente' : `${payments.length} pagos pendientes`
@@ -153,6 +155,14 @@
 							</form>
 							<button
 								type="button"
+								class="tool"
+								aria-expanded={consultId === row.id}
+								onclick={() => (consultId = consultId === row.id ? '' : row.id)}
+							>
+								{consultId === row.id ? 'Cerrar consulta' : 'Consultar banco'}
+							</button>
+							<button
+								type="button"
 								class="tool danger"
 								aria-expanded={openId === row.id}
 								onclick={() => (openId = openId === row.id ? '' : row.id)}
@@ -160,6 +170,17 @@
 								{openId === row.id ? 'Cerrar rechazo' : 'Rechazar'}
 							</button>
 						</div>
+						{#if consultId === row.id}
+							<form class="reason" method="POST" action="?/consult" use:enhance>
+								<input type="hidden" name="id" value={row.id} />
+								<TextField label="Cédula o RIF del pagador" name="payerId" required maxlength="13" />
+								<TextField label="Teléfono del pagador" name="payerPhone" required maxlength="11" />
+								<TextField label="Teléfono destino" name="destinationPhone" required maxlength="11" />
+								<div>
+									<Button>Consultar en el banco</Button>
+								</div>
+							</form>
+						{/if}
 						{#if openId === row.id}
 							<form class="reason" method="POST" action="?/reject" use:enhance use:confirmSubmit>
 								<input type="hidden" name="id" value={row.id} />

@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
+import QRCode from 'qrcode';
 
 const staticDir = join(dirname(fileURLToPath(import.meta.url)), '../../../web/static');
 const SATET_LOGO = join(staticDir, 'satet-sidebar.png');
@@ -26,10 +27,23 @@ const DANGER_SOFT = '#fdeceb';
  *   tables?: { title?: string, head: string[], rows: string[][], widths?: number[], align?: string[], empty?: string }[],
  *   totalLabel: string,
  *   total: string,
- *   late?: boolean
+ *   late?: boolean,
+ *   image?: { png: Buffer, caption?: string }
  * }} input
  */
-export function renderPlanilla(input) {
+export async function renderPlanilla(input) {
+	const image =
+		input.image ??
+		{
+			png: await QRCode.toBuffer(planillaText(input), {
+				type: 'png',
+				errorCorrectionLevel: 'M',
+				margin: 1,
+				width: 280
+			}),
+			caption:
+				'Al escanear el código, el teléfono muestra los datos de esta planilla en texto. No abre una página.'
+		};
 	return new Promise((resolve, reject) => {
 		const doc = new PDFDocument({
 			size: 'A4',
@@ -70,7 +84,8 @@ export function renderPlanilla(input) {
 				y = drawLines(doc, table, left, y + 8, contentWidth);
 			}
 		}
-		drawTotal(doc, input.totalLabel, input.total, left, y + 14, contentWidth);
+		y = drawTotal(doc, input.totalLabel, input.total, left, y + 14, contentWidth);
+		drawImage(doc, image, left, y + 16, contentWidth);
 		stampFooters(doc, left, contentWidth);
 		doc.end();
 	});
@@ -124,6 +139,40 @@ function drawFacts(doc, facts, left, y, contentWidth) {
 		y += rowHeight + gap;
 	}
 	return y;
+}
+
+/** @param {{ title: string, facts: [string, string][], totalLabel: string, total: string }} input */
+function planillaText(input) {
+	const lines = [input.title, 'Gobernación del Estado Trujillo · SATET'];
+	for (const [label, value] of input.facts ?? []) lines.push(`${label}: ${value}`);
+	lines.push(`${input.totalLabel}: ${input.total}`);
+	return lines.join('\n');
+}
+
+/**
+ * @param {PDFKit.PDFDocument} doc
+ * @param {{ png: Buffer, caption?: string }} image
+ * @param {number} left
+ * @param {number} y
+ * @param {number} contentWidth
+ */
+function drawImage(doc, image, left, y, contentWidth) {
+	const qr = 128;
+	const height = qr + 32;
+	if (y + height > doc.page.height - 72) {
+		doc.addPage();
+		y = 36;
+	}
+	doc.roundedRect(left, y, contentWidth, height, 10).fill(PAPER);
+	doc.roundedRect(left, y, 3, height, 1).fill(GREEN);
+	doc.image(image.png, left + 14, y + 16, { width: qr, height: qr });
+	const textX = left + qr + 36;
+	const textWidth = contentWidth - qr - 52;
+	doc.fillColor(GREEN).font('Helvetica-Bold').fontSize(8);
+	doc.text('CÓDIGO QR', textX, y + 28, { width: textWidth, lineBreak: false });
+	doc.fillColor(INK).font('Helvetica').fontSize(11);
+	doc.text(image.caption || '', textX, y + 46, { width: textWidth, lineGap: 2 });
+	return y + height;
 }
 
 /**
@@ -219,6 +268,7 @@ function drawTotal(doc, label, total, left, y, contentWidth) {
 		align: 'right',
 		lineBreak: false
 	});
+	return y + 52;
 }
 
 /**
