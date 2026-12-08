@@ -7,7 +7,9 @@ COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/shared/package.json packages/shared/package.json
 
-RUN npm ci
+# Coolify deja NODE_ENV=production durante la imagen. Sin --include=dev,
+# npm ci omite vite (devDependency) y `npm run build` sale con código 127.
+RUN npm ci --include=dev
 
 COPY packages/shared packages/shared
 COPY apps/web apps/web
