@@ -1,0 +1,91 @@
+# Construcción para Coolify. No uses docker-compose.yml: ese archivo solo levanta
+# Postgres y Redis en la máquina de desarrollo.
+#
+# En Coolify hay que definir, sin commitear los valores:
+#   POSTGRES_PASSWORD
+#   JWT_SECRET                 32 caracteres o más
+#   WEB_ORIGIN                 dirección pública https de la web
+#   SESSION_COOKIE_SECURE      true si la entrada es https
+# API_URL ya apunta a la API dentro de esta red. Redis no hace falta para arrancar.
+
+name: satet
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: satet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en Coolify}
+      POSTGRES_DB: satet
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U satet -d satet']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      API_PORT: 4390
+      WEB_ORIGIN: ${WEB_ORIGIN:?Define WEB_ORIGIN en Coolify con la dirección pública de la web}
+      DATABASE_URL: postgres://satet:${POSTGRES_PASSWORD}@postgres:5432/satet
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en Coolify, de 32 caracteres o más}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      SESSION_COOKIE_NAME: satet_session
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+    ports:
+      - '4390:4390'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4390/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 5390
+      API_URL: http://api:4390
+      PROTOCOL_HEADER: x-forwarded-proto
+      HOST_HEADER: x-forwarded-host
+      BODY_SIZE_LIMIT: 8M
+    ports:
+      - '5390:5390'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:5390/').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:

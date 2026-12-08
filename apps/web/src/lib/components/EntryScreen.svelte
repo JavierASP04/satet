@@ -1,0 +1,136 @@
+<script>
+	let { title = '', lede = '', wide = false, toolbar, children } = $props();
+</script>
+
+<main class="screen">
+	<section class="sheet" class:wide>
+		<header>
+			<img class="satet" src="/Logo%20Satet%20sin%20fondo.png" alt="SATET" />
+			<img class="gov" src="/gobernacion-verde.png" alt="Gobierno Bolivariano de Trujillo" />
+		</header>
+		{#if toolbar}
+			{@render toolbar()}
+		{/if}
+		{#if title}
+			<h1>{title}</h1>
+		{/if}
+		{#if lede}
+			<p class="lede">{lede}</p>
+		{/if}
+		{@render children()}
+	</section>
+	<p class="org">Gobernación del Estado Trujillo</p>
+</main>
+
+<style>
+	.screen {
+		min-height: 100vh;
+		display: grid;
+		align-content: center;
+		justify-items: center;
+		gap: 0.9rem;
+		padding: 1.75rem 1rem;
+		background:
+			linear-gradient(180deg, rgb(15 46 34 / 0.72), rgb(15 46 34 / 0.88)),
+			url('/landing/satet%20(3).jpeg') center / cover no-repeat;
+	}
+
+	.sheet {
+		position: relative;
+		width: min(100%, 24rem);
+		display: grid;
+		gap: 0.85rem;
+		padding: 1.45rem 1.4rem 1.25rem;
+		overflow: hidden;
+		border: 1px solid rgb(255 252 250 / 0.14);
+		border-radius: 1.6rem;
+		background: var(--surface);
+		box-shadow:
+			0 1px 0 rgb(255 255 255 / 0.65) inset,
+			0 30px 70px rgb(0 0 0 / 0.34);
+		view-transition-name: auth-sheet;
+		transition: width 460ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.sheet::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		right: 0;
+		left: 0;
+		height: 3px;
+		background: linear-gradient(90deg, var(--wine-deep), var(--wine));
+	}
+
+	.wide {
+		width: min(100%, 46rem);
+	}
+
+	header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.85rem;
+		padding-bottom: 0.85rem;
+		border-bottom: 1px solid var(--line);
+	}
+
+	header img {
+		display: block;
+		width: auto;
+		background: transparent;
+		object-fit: contain;
+	}
+
+	.satet {
+		height: 3.35rem;
+		max-width: 46%;
+		object-position: left center;
+	}
+
+	.gov {
+		height: 2.15rem;
+		max-width: 50%;
+		object-position: right center;
+	}
+
+	h1 {
+		margin: 0.2rem 0 0;
+		font-size: 1.85rem;
+	}
+
+	.lede {
+		margin: -0.25rem 0 0.15rem;
+		color: var(--muted);
+	}
+
+	.org {
+		margin: 0;
+		color: var(--sidebar-muted);
+		font-size: 0.72rem;
+		font-weight: 650;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		view-transition-name: auth-org;
+	}
+
+	@media (max-width: 640px) {
+		.screen {
+			padding: 0.85rem 0.7rem;
+		}
+
+		.sheet {
+			padding: 1.15rem 1rem 1rem;
+		}
+
+		h1 {
+			font-size: 1.55rem;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.sheet {
+			transition: none;
+		}
+	}
+</style>
