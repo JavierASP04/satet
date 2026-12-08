@@ -6,8 +6,8 @@ import { startBcvRateScheduler } from './modules/bcv-rate/bcv-rate.job.js';
 const app = createApp();
 const stopBcvScheduler = env.NODE_ENV === 'test' ? () => {} : startBcvRateScheduler();
 
-const server = app.listen(env.API_PORT, () => {
-	console.log(`[api] SATET API escuchando en http://localhost:${env.API_PORT}`);
+const server = app.listen(env.API_PORT, '0.0.0.0', () => {
+	console.log(`[api] SATET API escuchando en el puerto ${env.API_PORT}`);
 });
 
 function shutdown(signal) {

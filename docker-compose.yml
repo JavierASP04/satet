@@ -1,3 +1,4 @@
+# Base local de desarrollo. Para Coolify usa docker-compose.coolify.yml.
 name: satet
 
 services:
