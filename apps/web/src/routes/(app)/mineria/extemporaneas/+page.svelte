@@ -12,7 +12,7 @@
 
 	/** @param {number} value */
 	function figure(value) {
-		return money(value).replace(/\s*VED$/, '');
+		return money(value).replace(/\s*VES$/, '');
 	}
 </script>
 
@@ -42,7 +42,7 @@
 					<dl>
 						<div>
 							<dt>Subtotal</dt>
-							<dd>{figure(total)} VED</dd>
+							<dd>{figure(total)} VES</dd>
 						</div>
 						<div>
 							<dt>Aviso</dt>

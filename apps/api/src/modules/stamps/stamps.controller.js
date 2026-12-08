@@ -7,7 +7,6 @@ import { writeAudit } from '../../lib/audit.js';
 import { HttpError } from '../../lib/http.js';
 import { formatFixed, toStamp } from '../../lib/present.js';
 import { requestMeta } from '../../lib/request-meta.js';
-import { env } from '../../config/env.js';
 import { findCurrentBcvRate } from '../bcv-rate/bcv-rate.store.js';
 import { renderStampPdf, stampValidity } from './stamps.pdf.js';
 import { signStampQr } from './stamps.qr.js';
@@ -138,50 +137,95 @@ export async function purchase(req, res) {
 		 WHERE s.id = $1`,
 		[row.id]
 	);
-	res.status(201).json({ stamp: toStamp(rows[0]) });
+	res.status(201).json({ stamp: presentStamp(rows[0]) });
+}
+
+/** GET /stamps/issued */
+export async function listIssued(req, res) {
+	if (req.user.role !== ROLES.ADMIN_SISTEMA) {
+		throw new HttpError(
+			403,
+			ERROR_CODES.FORBIDDEN,
+			'No tiene permiso para ver los timbres emitidos.'
+		);
+	}
+	const { rows } = await getPool().query(
+		`SELECT ${STAMP_COLUMNS}
+		 ${STAMP_FROM}
+		 ORDER BY s.created_at DESC
+		 LIMIT 500`
+	);
+	res.json({
+		stamps: rows.map((row) => {
+			const stamp = presentStamp(row);
+			return {
+				uuid: stamp.uuid,
+				rif: stamp.rif,
+				taxpayer: stamp.taxpayer,
+				feeCode: stamp.feeCode ?? '',
+				concept: stamp.concept ?? '',
+				amountEur: stamp.amountEur,
+				bcvRate: stamp.bcvRate,
+				amountVed: stamp.amountVed,
+				issuedAt: stamp.issuedAt,
+				status: stamp.status
+			};
+		})
+	});
+}
+
+/** GET /stamps/mine */
+export async function listMine(req, res) {
+	const { rows } = await getPool().query(
+		`SELECT ${STAMP_COLUMNS}
+		 ${STAMP_FROM}
+		 WHERE t.user_id = $1
+		 ORDER BY s.created_at DESC`,
+		[req.user.id]
+	);
+	res.json({
+		stamps: rows.map((row) => {
+			const stamp = presentStamp(row);
+			return {
+				uuid: stamp.uuid,
+				rif: stamp.rif,
+				taxpayer: stamp.taxpayer,
+				feeCode: stamp.feeCode ?? '',
+				concept: stamp.concept ?? '',
+				amountEur: stamp.amountEur,
+				bcvRate: stamp.bcvRate,
+				amountVed: stamp.amountVed,
+				issuedAt: stamp.issuedAt,
+				status: stamp.status
+			};
+		})
+	});
+}
+
+/** GET /stamps/:uuid */
+export async function show(req, res) {
+	const row = await ownedStamp(req);
+	res.status(200).json({ stamp: presentStamp(row) });
 }
 
 /** GET /stamps/:uuid/pdf */
 export async function downloadPdf(req, res) {
-	if (!z.uuid().safeParse(req.params.uuid).success) {
-		throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró el timbre.');
-	}
-
-	const { rows } = await getPool().query(
-		`SELECT ${STAMP_COLUMNS}
-		 ${STAMP_FROM}
-		 WHERE s.uuid_code = $1`,
-		[req.params.uuid]
-	);
-	const row = rows[0];
-	if (!row) {
-		throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró el timbre.');
-	}
-
-	const isAdmin = req.user.role === ROLES.ADMIN_SISTEMA;
-	if (row.user_id !== req.user.id && !isAdmin) {
-		throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró el timbre.');
-	}
-	if (row.status !== STAMP_STATUS.ACTIVO) {
+	const row = await ownedStamp(req);
+	if (!stampIsReleased(row.status)) {
 		throw new HttpError(
 			409,
 			ERROR_CODES.CONFLICT,
-			'El timbre se descarga cuando el pago está aprobado.'
+			'El QR y la planilla aparecen cuando administración apruebe el pago.'
 		);
 	}
 
 	const stamp = toStamp(row);
-	const pdf = await renderStampPdf(stamp, publicStampUrl(stamp.uuid));
+	const pdf = await renderStampPdf(stamp);
 	res.status(200);
 	res.setHeader('Content-Type', 'application/pdf');
-	res.setHeader('Content-Disposition', `attachment; filename="timbre-${stamp.uuid}.pdf"`);
+	res.setHeader('Content-Disposition', `inline; filename="timbre-${stamp.uuid}.pdf"`);
 	res.setHeader('Content-Length', String(pdf.length));
 	res.send(pdf);
-}
-
-/** @param {string} uuid */
-function publicStampUrl(uuid) {
-	return `${env.WEB_ORIGIN}/timbres/consulta/${uuid}`;
 }
 
 const PUBLIC_STATUS = {
@@ -200,7 +244,7 @@ export async function listPending(_req, res) {
 		 WHERE s.status = 'SOLICITADO'
 		 ORDER BY s.created_at ASC`
 	);
-	res.json({ stamps: rows.map((row) => toStamp(row)) });
+	res.json({ stamps: rows.map((row) => presentStamp(row)) });
 }
 
 /** GET /stamps/public/:uuid */
@@ -291,5 +335,37 @@ export async function resolveStamp(req, res) {
 		`SELECT ${STAMP_COLUMNS} ${STAMP_FROM} WHERE s.id = $1`,
 		[row.id]
 	);
-	res.status(200).json({ stamp: toStamp(rows[0]) });
+	res.status(200).json({ stamp: presentStamp(rows[0]) });
+}
+
+/** @param {string} status */
+function stampIsReleased(status) {
+	return status === STAMP_STATUS.ACTIVO || status === STAMP_STATUS.CONSUMIDO;
+}
+
+/** @param {Record<string, any>} row */
+function presentStamp(row) {
+	const stamp = toStamp(row);
+	if (!stampIsReleased(stamp.status)) delete stamp.qrPayload;
+	return stamp;
+}
+
+/** @param {import('express').Request} req */
+async function ownedStamp(req) {
+	if (!z.uuid().safeParse(req.params.uuid).success) {
+		throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró el timbre.');
+	}
+	const { rows } = await getPool().query(
+		`SELECT ${STAMP_COLUMNS}
+		 ${STAMP_FROM}
+		 WHERE s.uuid_code = $1`,
+		[req.params.uuid]
+	);
+	const row = rows[0];
+	if (!row) throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró el timbre.');
+	const isAdmin = req.user.role === ROLES.ADMIN_SISTEMA;
+	if (row.user_id !== req.user.id && !isAdmin) {
+		throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró el timbre.');
+	}
+	return row;
 }

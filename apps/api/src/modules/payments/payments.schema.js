@@ -17,6 +17,7 @@ export const uploadSchema = z
 	.object({
 		taxType: z.enum(taxTypes),
 		originBank: z.string().trim().min(2, 'Indica el banco de origen.').max(100),
+		originBankCode: z.string().regex(/^\d{4}$/, 'Elige el banco de origen.').optional(),
 		paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida.'),
 		amountPaidVed: money,
 		relatedKind: z.enum(subjects).optional(),

@@ -130,7 +130,7 @@
 
 	.board {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
 		gap: 0.85rem;
 	}
 
@@ -184,9 +184,10 @@
 		justify-content: space-between;
 		gap: 0.75rem;
 		margin: 0.15rem 0;
-		padding: 0.62rem 0.7rem;
-		border-radius: 0.85rem;
+		padding: 0.28rem 0.55rem;
+		border-radius: 0.7rem;
 		color: var(--ink);
+		font-size: 0.82rem;
 		font-weight: 650;
 		text-decoration: none;
 	}

@@ -161,7 +161,7 @@ describe('reportes del POA y auditoría', () => {
 		});
 		assert.equal(response.status, 200);
 		const body = await response.json();
-		assert.equal(body.currency, 'VED');
+		assert.equal(body.currency, 'VES');
 		assert.equal(body.totalVed, '85.50');
 		assert.equal('projectedGoal' in body, false);
 		assert.equal('goalVed' in body, false);

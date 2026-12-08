@@ -25,10 +25,13 @@
 		value: String(index + 1),
 		label: monthName(index + 1)
 	}));
-	const activities = ACTIVITY_OPTIONS.map((option) => ({
-		value: option.value,
-		label: `${option.label} (${rateFor(option.value)}%)`
-	}));
+	const rates = $derived(data.rates);
+	const activities = $derived(
+		ACTIVITY_OPTIONS.map((option) => ({
+			value: option.value,
+			label: `${option.label} (${rateFor(option.value, rates)}%)`
+		}))
+	);
 
 	/** @param {string} name @param {string} fallback */
 	function field(name, fallback) {
@@ -64,7 +67,7 @@
 
 	/** @param {{ activityType: string, volumeCubicMeters: string, commercialValuePerUnit: string }} line */
 	function lineEstimate(line) {
-		const rate = rateFor(line.activityType);
+		const rate = rateFor(line.activityType, rates);
 		const volumeAmount = Number(line.volumeCubicMeters);
 		const unitPrice = Number(line.commercialValuePerUnit);
 		if (!rate || !(volumeAmount > 0) || !(unitPrice > 0)) return null;
@@ -189,7 +192,7 @@
 													updateLine(index, 'volumeCubicMeters', event.currentTarget.value)}
 											/>
 											<TextField
-												label="Valor comercial por m³ (VED)"
+												label="Valor comercial por m³ (VES)"
 												name="commercialValuePerUnit"
 												type="number"
 												min="0.01"

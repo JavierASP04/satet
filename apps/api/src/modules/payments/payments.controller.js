@@ -64,9 +64,11 @@ function present(row) {
 		accountNumber: row.account_number,
 		bankReferenceNumber: row.bank_reference_number,
 		originBank: row.origin_bank,
+		originBankCode: row.origin_bank_code ?? null,
 		paymentDate: row.payment_date,
 		amountPaidVed: formatFixed(row.amount_paid_ved, 2),
 		voucherFileName: fileName,
+		voucherMediaType: row.voucher_media_type,
 		relatedKind: row.related_kind,
 		relatedId: row.related_id,
 		status: row.status,
@@ -615,7 +617,7 @@ export async function reject(req, res) {
 		const subject = `Pago rechazado — referencia ${current.bank_reference_number}`.slice(0, 200);
 		const body = [
 			`SATET rechazó el pago con referencia ${current.bank_reference_number}.`,
-			`Monto: ${current.amount_paid_ved} VED.`,
+			`Monto: ${current.amount_paid_ved} VES.`,
 			`Motivo: ${reason}`,
 			'La planilla o el timbre asociado no queda activo.'
 		].join('\n');

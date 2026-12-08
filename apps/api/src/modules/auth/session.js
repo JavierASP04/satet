@@ -3,6 +3,9 @@ import { env } from '../../config/env.js';
 import { durationToMs } from '../../lib/duration.js';
 
 const SAME_SITE = 'lax';
+const TOKEN_ISSUER = 'satet';
+const TOKEN_AUDIENCE = 'satet-session';
+const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function cookieOptions() {
 	return {
@@ -18,13 +21,28 @@ export function signSessionToken(userId) {
 	return jwt.sign({}, env.JWT_SECRET, {
 		subject: userId,
 		expiresIn: env.JWT_EXPIRES_IN,
-		algorithm: 'HS256'
+		algorithm: 'HS256',
+		issuer: TOKEN_ISSUER,
+		audience: TOKEN_AUDIENCE
 	});
+}
+
+/**
+ * El identificador de la sesión tiene que ser el id del usuario, no un texto cualquiera.
+ * @param {{ sub?: unknown }} payload
+ */
+export function sessionUserId(payload) {
+	const subject = typeof payload?.sub === 'string' ? payload.sub : '';
+	return USER_ID.test(subject) ? subject : null;
 }
 
 /** @param {string} token */
 export function verifySessionToken(token) {
-	return jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
+	return jwt.verify(token, env.JWT_SECRET, {
+		algorithms: ['HS256'],
+		issuer: TOKEN_ISSUER,
+		audience: TOKEN_AUDIENCE
+	});
 }
 
 /** @param {import('express').Response} res @param {string} token */

@@ -1,10 +1,10 @@
 import { STAMP_VALIDITY_DAYS } from '@satet/shared';
-import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
+import { renderPlanilla } from '../../lib/planilla.js';
 
 const STATUS_LABELS = {
 	SOLICITADO: 'Solicitado',
-	ACTIVO: 'Activo',
+	ACTIVO: 'Válido',
 	CONSUMIDO: 'Consumido',
 	ANULADO: 'Anulado',
 	RECHAZADO: 'Rechazado'
@@ -17,78 +17,6 @@ export function createStampQrPng(payload) {
 		errorCorrectionLevel: 'M',
 		margin: 1,
 		width: 280
-	});
-}
-
-/**
- * @param {{
- *   uuid: string,
- *   rif: string,
- *   taxpayer: string,
- *   amountEur: string,
- *   bcvRate: string,
- *   amountVed: string,
- *   issuedAt: string,
- *   status: string,
- *   qrPayload: string
- * }} stamp
- * @param {Buffer} png
- */
-function renderPdf(stamp, png) {
-	return new Promise((resolve, reject) => {
-		const doc = new PDFDocument({
-			size: 'A4',
-			margin: 56,
-			compress: false,
-			info: {
-				Title: 'Timbre fiscal electrónico',
-				Author: 'SATET — Gobernación del Estado Trujillo'
-			}
-		});
-		const chunks = [];
-		doc.on('data', (chunk) => chunks.push(chunk));
-		doc.on('end', () => resolve(Buffer.concat(chunks)));
-		doc.on('error', reject);
-
-		doc
-			.font('Helvetica-Bold')
-			.fontSize(12)
-			.fillColor('#6e2430')
-			.text('GOBERNACIÓN DEL ESTADO TRUJILLO');
-		doc.moveDown(0.35);
-		doc.font('Helvetica-Bold').fontSize(20).fillColor('#1c1c1c').text('Timbre fiscal electrónico');
-		doc.moveDown(0.25);
-		doc
-			.font('Helvetica')
-			.fontSize(11)
-			.fillColor('#444444')
-			.text(
-				'Documento de timbre fiscal. El código QR está firmado y permite comprobar su autenticidad.'
-			);
-		doc.moveDown(1);
-
-		const rows = [
-			['Serial', stamp.uuid],
-			['Contribuyente', stamp.taxpayer],
-			['RIF', stamp.rif],
-			...(stamp.concept ? [['Concepto', stamp.concept]] : []),
-			['Monto', `${stamp.amountEur} EUR`],
-			['Tasa BCV', `${stamp.bcvRate} VED por euro`],
-			['Bolívares', `${stamp.amountVed} VED`],
-			['Emitido', stamp.issuedAt],
-			['Caducidad', expiryLabel(stamp.issuedAt)],
-			['Vigencia', `${STAMP_VALIDITY_DAYS} días`],
-			['Estado', STATUS_LABELS[stamp.status] ?? stamp.status]
-		];
-		for (const [label, value] of rows) {
-			doc.font('Helvetica-Bold').fontSize(10).fillColor('#6e2430').text(label);
-			doc.font('Helvetica').fontSize(12).fillColor('#1c1c1c').text(String(value));
-			doc.moveDown(0.4);
-		}
-
-		doc.moveDown(0.3);
-		doc.image(png, { width: 180 });
-		doc.end();
 	});
 }
 
@@ -119,11 +47,78 @@ function expiryLabel(issuedAt) {
 	}).format(expires);
 }
 
+/** @param {string} issuedAt */
+function issuedLabel(issuedAt) {
+	return new Intl.DateTimeFormat('es-VE', {
+		dateStyle: 'long',
+		timeZone: 'America/Caracas'
+	}).format(new Date(issuedAt));
+}
+
 /**
- * @param {Parameters<typeof renderPdf>[0]} stamp
+ * Texto que lee un teléfono. No es una dirección web.
+ * @param {Parameters<typeof renderStampPdf>[0]} stamp
+ */
+export function stampQrText(stamp) {
+	const validity = stampValidity(stamp.issuedAt);
+	const expired = stamp.status === 'ACTIVO' && validity.expired;
+	const status = expired ? 'Vencido' : (STATUS_LABELS[stamp.status] ?? stamp.status);
+	const days = expired || stamp.status === 'CONSUMIDO' ? 0 : validity.daysRemaining;
+	return [
+		'Timbre fiscal',
+		'Gobernación del Estado Trujillo',
+		`Serial: ${stamp.uuid}`,
+		`Contribuyente: ${stamp.taxpayer || '—'}`,
+		`Documento: ${stamp.rif || '—'}`,
+		`Trámite: ${stamp.concept || stamp.feeCode || '—'}`,
+		`Emitido: ${issuedLabel(stamp.issuedAt)}`,
+		`Caduca: ${validity.expiresLabel}`,
+		`Días restantes: ${days}`,
+		`Estado: ${status}`,
+		`Monto: ${stamp.amountEur} EUR`,
+		`Bolívares: ${stamp.amountVed} VES`
+	].join('\n');
+}
+
+/**
+ * @param {{
+ *   uuid: string,
+ *   rif: string,
+ *   taxpayer: string,
+ *   amountEur: string,
+ *   bcvRate: string,
+ *   amountVed: string,
+ *   issuedAt: string,
+ *   status: string,
+ *   concept?: string,
+ *   feeCode?: string,
+ *   qrPayload?: string
+ * }} stamp
  * @param {string} [qrText]
  */
-export async function renderStampPdf(stamp, qrText = stamp.qrPayload) {
-	const png = await createStampQrPng(qrText);
-	return renderPdf(stamp, png);
+export async function renderStampPdf(stamp) {
+	const png = await createStampQrPng(stampQrText(stamp));
+	const validity = stampValidity(stamp.issuedAt);
+	return renderPlanilla({
+		title: 'Planilla de timbre fiscal',
+		intro: 'Documento del timbre aprobado. El código QR muestra los datos del timbre en texto.',
+		facts: [
+			['Contribuyente', stamp.taxpayer || '—'],
+			['RIF', stamp.rif || '—'],
+			['Concepto', stamp.concept || stamp.feeCode || '—'],
+			['Serial', stamp.uuid],
+			['Euros', `${stamp.amountEur} EUR`],
+			['Tasa BCV', `${stamp.bcvRate} VES por euro`],
+			['Emitido', issuedLabel(stamp.issuedAt)],
+			['Caducidad', validity.expiresLabel],
+			['Vigencia', `${STAMP_VALIDITY_DAYS} días`],
+			['Estado', stamp.status === 'ACTIVO' && validity.expired ? 'Vencido' : (STATUS_LABELS[stamp.status] ?? stamp.status)]
+		],
+		image: {
+			png,
+			caption: 'Al escanearlo, el teléfono muestra el serial, las fechas, el trámite, el estado y los datos del solicitante. No abre una página.'
+		},
+		totalLabel: 'Bolívares',
+		total: `${stamp.amountVed} VES`
+	});
 }

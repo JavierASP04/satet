@@ -1,7 +1,7 @@
 import { ERROR_CODES } from '@satet/shared';
 import { getPool } from '../db/pool.js';
 import { HttpError } from '../lib/http.js';
-import { readSessionToken, verifySessionToken } from '../modules/auth/session.js';
+import { readSessionToken, sessionUserId, verifySessionToken } from '../modules/auth/session.js';
 
 const UNAUTHENTICATED = () => new HttpError(401, ERROR_CODES.UNAUTHORIZED, 'No autenticado.');
 
@@ -19,8 +19,7 @@ export async function authenticate(req, _res, next) {
 
 		let userId;
 		try {
-			const payload = verifySessionToken(token);
-			userId = typeof payload.sub === 'string' ? payload.sub : null;
+			userId = sessionUserId(verifySessionToken(token));
 		} catch {
 			next(UNAUTHENTICATED());
 			return;

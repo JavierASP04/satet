@@ -37,7 +37,7 @@ export function money(value) {
 	return `${new Intl.NumberFormat('es-VE', {
 		minimumFractionDigits: 2,
 		maximumFractionDigits: 2
-	}).format(value)} VED`;
+	}).format(value)} VES`;
 }
 
 /** @param {number} value */
@@ -91,7 +91,13 @@ export function isExtemporaneousSelection(periodYear, periodMonth, now = new Dat
 	return !onTime;
 }
 
-/** @param {string} activity */
-export function rateFor(activity) {
-	return MINING_TAX_RATES[activity] ?? null;
+/**
+ * @param {string} activity
+ * @param {Record<string, number | string> | null | undefined} [rates]
+ */
+export function rateFor(activity, rates) {
+	const table = rates && Object.keys(rates).length > 0 ? rates : MINING_TAX_RATES;
+	const value = table[activity];
+	const number = Number(value);
+	return Number.isFinite(number) ? number : null;
 }

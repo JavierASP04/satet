@@ -6,5 +6,6 @@ export const GET = ({ fetch, cookies, url }) =>
 		cookies,
 		`/reports/export/pdf${url.search}`,
 		'informe-gestion.pdf',
-		'No se pudo descargar el informe.'
+		'No se pudo descargar el informe.',
+		{ inline: true }
 	);

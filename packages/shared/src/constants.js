@@ -7,9 +7,12 @@ export const API_PREFIX = '/api/v1';
 export const DEFAULT_SESSION_COOKIE = 'satet_session';
 
 export const CURRENCY = Object.freeze({
-	VED: 'VED',
+	VES: 'VES',
 	EUR: 'EUR'
 });
+
+/** Código que se muestra al usuario. Las columnas históricas siguen llamándose `_ved`. */
+export const BOLIVAR = CURRENCY.VES;
 
 /** Formato de RIF: J-12345678-9, G-12345678-9, V-12345678-9 (Módulo 01, regla 1). */
 export const RIF_REGEX = /^[JGV]-\d{8}-\d$/;
@@ -40,7 +43,7 @@ export const STAMP_VALIDITY_DAYS = 15;
 /** Divisor del impuesto 1 x 1000 (Módulo 03). */
 export const ONE_PER_THOUSAND_DIVISOR = 1000;
 
-/** Cron diario de la tasa BCV EUR/VED a las 18:00 (Módulo 04). */
+/** Cron diario de la tasa BCV EUR/VES a las 18:00 (Módulo 04). */
 export const BCV_RATE_CRON = '0 18 * * *';
 
 /** Venezuela no usa horario de verano. El cron de las 18:00 se interpreta en esta zona. */

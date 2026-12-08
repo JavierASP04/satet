@@ -11,6 +11,8 @@ export const PERMISSIONS = Object.freeze({
 	DECLARACIONES_RESOLVER: 'declaraciones:resolver',
 	/** Alta de cuentas institucionales. Solo el administrador. */
 	CUENTAS_GESTIONAR: 'cuentas:gestionar',
+	/** Catálogo de bancos, APIs y claves del verificador. Solo el administrador. */
+	BANCOS_GESTIONAR: 'bancos:gestionar',
 	TIMBRES_COMPRAR: 'timbres:comprar',
 	/** Aprobar o rechazar la solicitud de timbre. Recaudación y administrador. */
 	TIMBRES_RESOLVER: 'timbres:resolver',
@@ -18,6 +20,10 @@ export const PERMISSIONS = Object.freeze({
 	PAGOS_CONCILIAR: 'pagos:conciliar',
 	DASHBOARD_POA: 'dashboard:poa',
 	AUDITORIA_CONSULTAR: 'auditoria:consultar',
+	/** Registro de ingresos, rechazos y rutas sospechosas. Separado de la auditoría de negocio. */
+	AUDITORIA_SEGURIDAD: 'auditoria:seguridad',
+	/** Cambiar las alícuotas del impuesto minero si cambia la ley. */
+	ALICUOTAS_GESTIONAR: 'alicuotas:gestionar',
 	/** Alta de cuentas de personal. Solo el administrador del sistema. */
 	USUARIOS_CREAR: 'usuarios:crear'
 });

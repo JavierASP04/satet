@@ -17,7 +17,7 @@ export const MODULES = Object.freeze([
 	Object.freeze({
 		code: '04',
 		name: 'Timbres fiscales y tasa BCV',
-		description: 'Timbres electrónicos en PDF con QR firmado y tasa oficial EUR/VED.'
+		description: 'Timbres electrónicos en PDF con QR firmado y tasa oficial EUR/VES.'
 	}),
 	Object.freeze({
 		code: '05',

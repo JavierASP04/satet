@@ -36,7 +36,7 @@ export async function runBcvRateJob(options = {}) {
 	);
 
 	const state = stored.inserted ? 'registrada' : 'sin cambios (ya existía)';
-	log(`[api] Tasa BCV ${stored.row.effective_date} ${stored.row.rate_in_ved} EUR/VED ${state}.`);
+	log(`[api] Tasa BCV ${stored.row.effective_date} ${stored.row.rate_in_ved} EUR/VES ${state}.`);
 	return stored;
 }
 

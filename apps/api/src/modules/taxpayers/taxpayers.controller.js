@@ -1,4 +1,4 @@
-import { ERROR_CODES } from '@satet/shared';
+import { ERROR_CODES, PERMISSIONS, hasPermission } from '@satet/shared';
 import { getPool } from '../../db/pool.js';
 import { withTransaction } from '../../db/tx.js';
 import { writeAudit } from '../../lib/audit.js';
@@ -64,8 +64,11 @@ export async function updateProfile(req, res) {
          phone_number = $6,
          legal_representative_name = $7,
          legal_representative_dna = $8,
+         given_names = $9,
+         surnames = $10,
+         birth_date = $11,
          updated_at = CURRENT_TIMESTAMP
-       WHERE id = $9 AND is_approved = FALSE
+       WHERE id = $12 AND is_approved = FALSE
        RETURNING *`,
 			[
 				body.docType,
@@ -76,6 +79,9 @@ export async function updateProfile(req, res) {
 				body.phoneNumber,
 				body.legalRepresentativeName,
 				body.legalRepresentativeDna,
+				body.givenNames ?? null,
+				body.surnames ?? null,
+				body.birthDate ?? null,
 				row.id
 			]
 		);
@@ -184,82 +190,249 @@ export async function approve(req, res) {
 	res.json({ taxpayer: toTaxpayer(taxpayer) });
 }
 
-/** GET /taxpayers/alerts */
+/**
+ * @param {number} count
+ * @param {string} one
+ * @param {string} many
+ */
+function counted(count, one, many) {
+	return `${count} ${count === 1 ? one : many}`;
+}
+
+/**
+ * @param {string} id
+ * @param {'warn' | 'danger'} tone
+ * @param {string} title
+ * @param {string} message
+ * @param {string} href
+ */
+function notice(id, tone, title, message, href) {
+	return { id, tone, title, message, href };
+}
+
+/** GET /taxpayers/alerts — avisos de la cuenta y de las bandejas que el rol atiende. */
 export async function listAlerts(req, res) {
-	const { rows: taxpayers } = await getPool().query(
+	const pool = getPool();
+	const role = req.user.role;
+	/** @type {ReturnType<typeof notice>[]} */
+	const notifications = [];
+
+	const { rows: taxpayers } = await pool.query(
 		'SELECT id, is_approved FROM taxpayers WHERE user_id = $1',
 		[req.user.id]
 	);
 	const taxpayer = taxpayers[0];
-	if (!taxpayer) {
-		res.json({ alerts: [] });
-		return;
+	if (taxpayer) {
+		const [mining, filings, royalties, payments] = await Promise.all([
+			pool.query(
+				`SELECT id, period_year, period_month, status, is_extemporaneous
+				 FROM mining_declarations
+				 WHERE taxpayer_id = $1 AND status <> 'VERIFICADO'
+				 ORDER BY period_year, period_month`,
+				[taxpayer.id]
+			),
+			pool.query(
+				`SELECT id FROM one_per_thousand_filings
+				 WHERE taxpayer_id = $1 AND status = 'PENDIENTE'`,
+				[taxpayer.id]
+			),
+			pool.query(
+				`SELECT period_year, payment_form
+				 FROM mining_royalties
+				 WHERE taxpayer_id = $1 AND status = 'PENDIENTE'
+				 ORDER BY period_year`,
+				[taxpayer.id]
+			),
+			pool.query(
+				`SELECT id FROM payments
+				 WHERE taxpayer_id = $1 AND status = 'PENDIENTE'`,
+				[taxpayer.id]
+			)
+		]);
+		if (!taxpayer.is_approved) {
+			notifications.push(
+				notice(
+					'expediente',
+					'warn',
+					'Expediente',
+					'Tu expediente está pendiente de aprobación. Los módulos de tributos siguen bloqueados.',
+					'/perfil'
+				)
+			);
+		}
+		for (const row of mining.rows) {
+			const period = `${row.period_month}/${row.period_year}`;
+			const rejected = row.status === 'RECHAZADO';
+			notifications.push(
+				notice(
+					`mineria-${row.id}`,
+					rejected || row.is_extemporaneous ? 'danger' : 'warn',
+					'Declaración minera',
+					rejected
+						? `La declaración de ${period} fue rechazada y sigue sin pagar.`
+						: row.is_extemporaneous
+							? `La declaración de ${period} está fuera de tiempo y sin verificar.`
+							: `La declaración de ${period} está pendiente de verificación.`,
+					`/mineria/${row.id}`
+				)
+			);
+		}
+		if (filings.rows.length > 0) {
+			const total = filings.rows.length;
+			notifications.push(
+				notice(
+					'retenciones',
+					'warn',
+					'1 x 1000',
+					`Tienes ${counted(total, 'carga pendiente', 'cargas pendientes')} de verificación.`,
+					'/uno-por-mil'
+				)
+			);
+		}
+		for (const row of royalties.rows) {
+			notifications.push(
+				notice(
+					`regalia-${row.period_year}`,
+					'warn',
+					'Regalía',
+					row.payment_form
+						? `La regalía de ${row.period_year} espera el pago o su verificación.`
+						: `La regalía de ${row.period_year} espera que el administrador indique la forma de pago.`,
+					'/mineria/regalias'
+				)
+			);
+		}
+		if (payments.rows.length > 0) {
+			const total = payments.rows.length;
+			notifications.push(
+				notice(
+					'pagos',
+					'warn',
+					'Pagos',
+					`Tienes ${counted(total, 'pago pendiente', 'pagos pendientes')} de conciliación.`,
+					'/pagos/mios'
+				)
+			);
+		}
 	}
-	const [mining, filings, royalties, payments] = await Promise.all([
-		getPool().query(
-			`SELECT period_year, period_month, status, is_extemporaneous
-			 FROM mining_declarations
-			 WHERE taxpayer_id = $1 AND status <> 'VERIFICADO'
-			 ORDER BY period_year, period_month`,
-			[taxpayer.id]
-		),
-		getPool().query(
-			`SELECT id, status FROM one_per_thousand_filings
-			 WHERE taxpayer_id = $1 AND status = 'PENDIENTE'`,
-			[taxpayer.id]
-		),
-		getPool().query(
-			`SELECT period_year, status, payment_form
-			 FROM mining_royalties
-			 WHERE taxpayer_id = $1 AND status = 'PENDIENTE'
-			 ORDER BY period_year`,
-			[taxpayer.id]
-		),
-		getPool().query(
-			`SELECT id, tax_type FROM payments
-			 WHERE taxpayer_id = $1 AND status = 'PENDIENTE'`,
-			[taxpayer.id]
-		)
-	]);
-	/** @type {{ kind: string, message: string }[]} */
-	const alerts = [];
-	if (!taxpayer.is_approved) {
-		alerts.push({
-			kind: 'EXPEDIENTE',
-			message: 'Tu expediente está pendiente de aprobación. Los módulos de tributos siguen bloqueados.'
-		});
+
+	/** @type {Promise<void>[]} */
+	const queues = [];
+	if (hasPermission(role, PERMISSIONS.CONTRIBUYENTES_APROBAR)) {
+		queues.push(
+			pool
+				.query(`SELECT COUNT(*)::int AS total FROM taxpayers WHERE is_approved = FALSE`)
+				.then(({ rows }) => {
+					const total = rows[0].total;
+					if (total < 1) return;
+					notifications.push(
+						notice(
+							'bandeja-contribuyentes',
+							'warn',
+							'Contribuyentes',
+							`Hay ${counted(total, 'solicitud de expediente', 'solicitudes de expediente')} por aprobar.`,
+							'/contribuyentes/pendientes'
+						)
+					);
+				})
+		);
 	}
-	for (const row of mining.rows) {
-		const period = `${row.period_month}/${row.period_year}`;
-		alerts.push({
-			kind: row.is_extemporaneous ? 'VENCIDO' : 'PENDIENTE',
-			message:
-				row.status === 'RECHAZADO'
-					? `La declaración minera de ${period} fue rechazada y sigue sin pagar.`
-					: row.is_extemporaneous
-						? `La declaración minera de ${period} está fuera de tiempo y sin verificar.`
-						: `La declaración minera de ${period} está pendiente de verificación.`
-		});
+	if (hasPermission(role, PERMISSIONS.DECLARACIONES_RESOLVER)) {
+		queues.push(
+			pool
+				.query(
+					`SELECT
+						COUNT(*) FILTER (WHERE status = 'PENDIENTE')::int AS pending,
+						COUNT(*) FILTER (WHERE status = 'PENDIENTE' AND is_extemporaneous)::int AS late
+					 FROM mining_declarations`
+				)
+				.then(({ rows }) => {
+					const pending = rows[0].pending;
+					const late = rows[0].late;
+					if (pending < 1) return;
+					const lateNote = late > 0 ? ` ${counted(late, 'está fuera de tiempo', 'están fuera de tiempo')}.` : '';
+					notifications.push(
+						notice(
+							'bandeja-mineria',
+							late > 0 ? 'danger' : 'warn',
+							'Impuesto minero',
+							`Hay ${counted(pending, 'declaración', 'declaraciones')} por aprobar.${lateNote}`,
+							'/mineria/por-aprobar'
+						)
+					);
+				}),
+			pool
+				.query(`SELECT COUNT(*)::int AS total FROM mining_royalties WHERE status = 'PENDIENTE'`)
+				.then(({ rows }) => {
+					const total = rows[0].total;
+					if (total < 1) return;
+					notifications.push(
+						notice(
+							'bandeja-regalias',
+							'warn',
+							'Regalías',
+							`Hay ${counted(total, 'regalía', 'regalías')} por resolver.`,
+							'/mineria/por-aprobar'
+						)
+					);
+				}),
+			pool
+				.query(
+					`SELECT COUNT(*)::int AS total FROM one_per_thousand_filings WHERE status = 'PENDIENTE'`
+				)
+				.then(({ rows }) => {
+					const total = rows[0].total;
+					if (total < 1) return;
+					notifications.push(
+						notice(
+							'bandeja-retenciones',
+							'warn',
+							'1 x 1000',
+							`Hay ${counted(total, 'carga', 'cargas')} por verificar.`,
+							'/uno-por-mil'
+						)
+					);
+				})
+		);
 	}
-	if (filings.rows.length > 0) {
-		alerts.push({
-			kind: 'PENDIENTE',
-			message: `Tienes ${filings.rows.length} carga${filings.rows.length === 1 ? '' : 's'} de 1 por mil pendiente${filings.rows.length === 1 ? '' : 's'} de verificación.`
-		});
+	if (hasPermission(role, PERMISSIONS.TIMBRES_RESOLVER)) {
+		queues.push(
+			pool
+				.query(`SELECT COUNT(*)::int AS total FROM electronic_stamps WHERE status = 'SOLICITADO'`)
+				.then(({ rows }) => {
+					const total = rows[0].total;
+					if (total < 1) return;
+					notifications.push(
+						notice(
+							'bandeja-timbres',
+							'warn',
+							'Timbres',
+							`Hay ${counted(total, 'solicitud de timbre', 'solicitudes de timbre')} por aprobar.`,
+							'/timbres/solicitudes'
+						)
+					);
+				})
+		);
 	}
-	for (const row of royalties.rows) {
-		alerts.push({
-			kind: 'PENDIENTE',
-			message: row.payment_form
-				? `La regalía de ${row.period_year} espera el pago o su verificación.`
-				: `La regalía de ${row.period_year} espera que el administrador indique la forma de pago.`
-		});
+	if (hasPermission(role, PERMISSIONS.PAGOS_CONCILIAR)) {
+		queues.push(
+			pool
+				.query(`SELECT COUNT(*)::int AS total FROM payments WHERE status = 'PENDIENTE'`)
+				.then(({ rows }) => {
+					const total = rows[0].total;
+					if (total < 1) return;
+					notifications.push(
+						notice(
+							'bandeja-pagos',
+							'warn',
+							'Conciliación',
+							`Hay ${counted(total, 'pago', 'pagos')} por conciliar.`,
+							'/pagos/conciliacion'
+						)
+					);
+				})
+		);
 	}
-	if (payments.rows.length > 0) {
-		alerts.push({
-			kind: 'PENDIENTE',
-			message: `Tienes ${payments.rows.length} pago${payments.rows.length === 1 ? '' : 's'} pendiente${payments.rows.length === 1 ? '' : 's'} de conciliación.`
-		});
-	}
-	res.json({ alerts });
+	await Promise.all(queues);
+	res.json({ notifications });
 }

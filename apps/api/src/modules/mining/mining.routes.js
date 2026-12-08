@@ -14,6 +14,13 @@ export const miningRouter = Router();
 
 miningRouter.use(authenticate);
 
+miningRouter.get('/tax-rates', controller.listTaxRates);
+miningRouter.put(
+	'/tax-rates',
+	authorize(PERMISSIONS.ALICUOTAS_GESTIONAR),
+	controller.updateTaxRates
+);
+
 miningRouter.post(
 	'/declarations',
 	authorize(PERMISSIONS.DECLARACIONES_CREAR),

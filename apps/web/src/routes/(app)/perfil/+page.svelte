@@ -1,28 +1,32 @@
 <script>
-	import { DOC_TYPES, ROLE_LABELS } from '@satet/shared';
+	import { untrack } from 'svelte';
+	import { DOC_TYPES, ROLE_LABELS, ROLES } from '@satet/shared';
 	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Form from '#lib/components/Form.svelte';
+	import NaturalFileFields from '#lib/components/NaturalFileFields.svelte';
 	import PropertyList from '#lib/components/PropertyList.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import TextAreaField from '#lib/components/TextAreaField.svelte';
 	import TextField from '#lib/components/TextField.svelte';
+	import { displayedNaturalDoc, naturalDocKind } from '#lib/natural-file.js';
 	import { visibleNavigation } from '#lib/navigation.js';
 
 	let { data, form } = $props();
 	let submitting = $state(false);
-
-	const documentOptions = [
-		{ value: DOC_TYPES.RIF_JURIDICO, label: 'RIF jurídico' },
-		{ value: DOC_TYPES.RIF_NATURAL, label: 'RIF natural' },
-		{ value: DOC_TYPES.CEDULA, label: 'Cédula' },
-		{ value: DOC_TYPES.PASAPORTE, label: 'Pasaporte' }
-	];
-
-	const documentLabels = Object.fromEntries(
-		documentOptions.map((option) => [option.value, option.label])
+	let docType = $state(
+		untrack(() => displayedNaturalDoc(form?.values?.docType || data.taxpayer?.docType || ''))
 	);
+
+	const documentOptions = [{ value: DOC_TYPES.RIF_JURIDICO, label: 'RIF jurídico' }];
+
+	const documentLabels = {
+		[DOC_TYPES.RIF_JURIDICO]: 'RIF jurídico',
+		[DOC_TYPES.RIF_NATURAL]: 'RIF',
+		[DOC_TYPES.CEDULA]: 'Cédula',
+		[DOC_TYPES.PASAPORTE]: 'Pasaporte'
+	};
 
 	const roleSummaries = {
 		ADMIN_SISTEMA: 'Administra el sistema, aprueba expedientes y define la forma de pago de la regalía.',
@@ -72,9 +76,45 @@
 
 	const editable = $derived(Boolean(data.taxpayer) && !data.taxpayer.isApproved);
 
+	const naturalAccount = $derived(data.user.role === ROLES.PERSONA_NATURAL);
+
+	/** @param {string | null | undefined} value */
+	function birthLabel(value) {
+		if (!value) return '—';
+		const [year, month, day] = String(value).slice(0, 10).split('-').map(Number);
+		if (!year || !month || !day) return '—';
+		return new Intl.DateTimeFormat('es-VE', {
+			dateStyle: 'long',
+			timeZone: 'UTC'
+		}).format(new Date(Date.UTC(year, month - 1, day)));
+	}
+
 	const rows = $derived.by(() => {
 		const taxpayer = data.taxpayer;
 		if (!taxpayer) return [];
+		const kind = naturalAccount ? naturalDocKind(taxpayer.docType) : '';
+		if (kind === 'cedula' || kind === 'pasaporte') {
+			return [
+				['Tipo de documento', documentLabels[taxpayer.docType] ?? taxpayer.docType],
+				[kind === 'pasaporte' ? 'Pasaporte' : 'Cédula', taxpayer.rifNumber],
+				['Nombres', taxpayer.givenNames || taxpayer.companyName],
+				['Apellidos', taxpayer.surnames || '—'],
+				['Fecha de nacimiento', birthLabel(taxpayer.birthDate)],
+				['Teléfono', taxpayer.phoneNumber],
+				['Expediente', 'Aprobado']
+			];
+		}
+		if (kind === 'rif') {
+			return [
+				['Tipo de documento', 'RIF'],
+				['RIF', taxpayer.rifNumber],
+				['Nombres', taxpayer.givenNames || taxpayer.companyName],
+				['Apellidos', taxpayer.surnames || '—'],
+				['Dirección fiscal', taxpayer.fiscalAddress],
+				['Teléfono', taxpayer.phoneNumber],
+				['Expediente', 'Aprobado']
+			];
+		}
 		return [
 			['Tipo de documento', documentLabels[taxpayer.docType] ?? taxpayer.docType],
 			['RIF', taxpayer.rifNumber],
@@ -86,6 +126,33 @@
 			['Cédula del representante', taxpayer.legalRepresentativeDna],
 			['Expediente', 'Aprobado']
 		];
+	});
+
+	/** @param {string} name */
+	function naturalValue(name) {
+		if (form?.values && Object.hasOwn(form.values, name)) return form.values[name] ?? '';
+		const taxpayer = data.taxpayer;
+		if (!taxpayer) return '';
+		if (name === 'documentNumber') {
+			return naturalDocKind(taxpayer.docType) === 'rif' ? '' : (taxpayer.rifNumber ?? '');
+		}
+		if (name === 'givenNames') return taxpayer.givenNames || taxpayer.companyName || '';
+		if (name === 'surnames') return taxpayer.surnames || '';
+		if (name === 'birthDate') return taxpayer.birthDate ? String(taxpayer.birthDate).slice(0, 10) : '';
+		if (name === 'fiscalAddress') {
+			return taxpayer.fiscalAddress === 'No aplica' ? '' : (taxpayer.fiscalAddress ?? '');
+		}
+		return taxpayer[name] ?? '';
+	}
+
+	const naturalValues = $derived({
+		documentNumber: naturalValue('documentNumber'),
+		rifNumber: naturalValue('rifNumber'),
+		givenNames: naturalValue('givenNames'),
+		surnames: naturalValue('surnames'),
+		birthDate: naturalValue('birthDate'),
+		fiscalAddress: naturalValue('fiscalAddress'),
+		phoneNumber: naturalValue('phoneNumber')
 	});
 
 	/** @param {string} name */
@@ -147,12 +214,21 @@
 						};
 					}}
 				>
+					{#if naturalAccount}
+						<input type="hidden" name="accountKind" value={ROLES.PERSONA_NATURAL} />
+						<NaturalFileFields
+							{docType}
+							values={naturalValues}
+							required
+							onDocType={(next) => (docType = next)}
+						/>
+					{:else}
 					<SelectField
 						label="Tipo de documento"
 						name="docType"
 						required
 						options={documentOptions}
-						value={field('docType')}
+						value={DOC_TYPES.RIF_JURIDICO}
 					/>
 					<TextField
 						label="RIF"
@@ -206,6 +282,7 @@
 						span={2}
 						value={field('legalRepresentativeDna')}
 					/>
+					{/if}
 					<div class="actions">
 						<Button disabled={submitting}>{submitting ? 'Guardando…' : 'Guardar expediente'}</Button
 						>

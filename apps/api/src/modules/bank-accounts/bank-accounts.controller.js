@@ -12,11 +12,16 @@ export const listQuerySchema = z.object({
 	taxType: z.enum(taxTypes).optional()
 });
 
-export const createAccountSchema = z.object({
-	bankName: z.string().trim().min(3).max(100),
-	accountNumber: z.string().regex(/^\d{20}$/, 'La cuenta debe tener 20 dígitos.'),
-	accountType: z.enum(taxTypes)
-});
+export const createAccountSchema = z
+	.object({
+		bankName: z.string().trim().min(3).max(100).optional(),
+		bankCode: z.string().regex(/^\d{4}$/, 'Elige un banco de la lista.').optional(),
+		accountNumber: z.string().regex(/^\d{20}$/, 'La cuenta debe tener 20 dígitos.'),
+		accountType: z.enum(taxTypes)
+	})
+	.refine((body) => Boolean(body.bankName || body.bankCode), {
+		message: 'Elige el banco.'
+	});
 
 /** @param {Record<string, any>} row */
 function present(row) {
@@ -26,6 +31,7 @@ function present(row) {
 		accountNumber: row.account_number,
 		accountType: row.account_type,
 		holderName: row.holder_name,
+		bankCode: row.bank_code ?? null,
 		isActive: row.is_active
 	};
 }
@@ -40,7 +46,7 @@ export async function list(req, res) {
 		where += ` AND account_type = $${params.length}`;
 	}
 	const { rows } = await getPool().query(
-		`SELECT id, bank_name, account_number, account_type, holder_name, is_active
+		`SELECT id, bank_name, account_number, account_type, holder_name, bank_code, is_active
 		 FROM bank_accounts
 		 ${where}
 		 ORDER BY bank_name, account_number`,
@@ -52,11 +58,19 @@ export async function list(req, res) {
 /** POST /bank-accounts */
 export async function create(req, res) {
 	const account = await withTransaction(async (client) => {
+		const named = await client.query(
+			'SELECT short_name FROM banks WHERE code = $1 AND is_active = TRUE',
+			[req.body.bankCode ?? null]
+		);
+		const bankName = named.rows[0]?.short_name ?? req.body.bankName;
+		if (!bankName) {
+			throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Elige un banco activo.');
+		}
 		const { rows } = await client.query(
-			`INSERT INTO bank_accounts (bank_name, account_number, account_type)
-			 VALUES ($1, $2, $3)
-			 RETURNING id, bank_name, account_number, account_type, holder_name, is_active`,
-			[req.body.bankName, req.body.accountNumber, req.body.accountType]
+			`INSERT INTO bank_accounts (bank_name, account_number, account_type, bank_code)
+			 VALUES ($1, $2, $3, $4)
+			 RETURNING id, bank_name, account_number, account_type, holder_name, bank_code, is_active`,
+			[bankName, req.body.accountNumber, req.body.accountType, named.rows[0] ? req.body.bankCode : null]
 		);
 		await writeAudit(client, {
 			userId: req.user.id,
@@ -91,7 +105,7 @@ export const updateAccountSchema = z
 export async function update(req, res) {
 	const account = await withTransaction(async (client) => {
 		const current = await client.query(
-			`SELECT id, bank_name, account_number, account_type, holder_name, is_active
+			`SELECT id, bank_name, account_number, account_type, holder_name, bank_code, is_active
 			 FROM bank_accounts WHERE id = $1 FOR UPDATE`,
 			[req.params.id]
 		);
@@ -107,8 +121,39 @@ export async function update(req, res) {
 			`UPDATE bank_accounts
 			 SET bank_name = $2, account_number = $3, account_type = $4, is_active = $5
 			 WHERE id = $1
-			 RETURNING id, bank_name, account_number, account_type, holder_name, is_active`,
+			 RETURNING id, bank_name, account_number, account_type, holder_name, bank_code, is_active`,
 			[row.id, next.bankName, next.accountNumber, next.accountType, next.isActive]
+		);
+		await writeAudit(client, {
+			userId: req.user.id,
+			action: 'UPDATE',
+			tableAffected: 'bank_accounts',
+			recordId: row.id,
+			oldValues: present(row),
+			newValues: present(rows[0]),
+			...requestMeta(req)
+		});
+		return rows[0];
+	});
+	res.json({ account: present(account) });
+}
+
+/** DELETE /bank-accounts/:id — la oculta. Los pagos que ya la usan conservan la referencia. */
+export async function remove(req, res) {
+	const account = await withTransaction(async (client) => {
+		const current = await client.query(
+			`SELECT id, bank_name, account_number, account_type, holder_name, bank_code, is_active
+			 FROM bank_accounts WHERE id = $1 FOR UPDATE`,
+			[req.params.id]
+		);
+		const row = current.rows[0];
+		if (!row || row.is_active === false) {
+			throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró la cuenta.');
+		}
+		const { rows } = await client.query(
+			`UPDATE bank_accounts SET is_active = FALSE WHERE id = $1
+			 RETURNING id, bank_name, account_number, account_type, holder_name, bank_code, is_active`,
+			[row.id]
 		);
 		await writeAudit(client, {
 			userId: req.user.id,

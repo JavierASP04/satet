@@ -6,14 +6,16 @@ import { HttpError } from '../../lib/http.js';
 import { hashPassword, verifyPassword } from '../../lib/passwords.js';
 import { taxpayerSnapshot, toTaxpayer, toUser } from '../../lib/present.js';
 import { requestMeta } from '../../lib/request-meta.js';
+import { recordSecurityEvent, securityRequest } from '../../lib/security-audit.js';
 import { clearSessionCookie, setSessionCookie, signSessionToken } from './session.js';
 
 const USER_COLUMNS = 'id, email, role, is_active, created_at, updated_at';
 
 const INSERT_TAXPAYER = `INSERT INTO taxpayers (
   user_id, doc_type, rif_number, company_name, commercial_denomination,
-  fiscal_address, phone_number, legal_representative_name, legal_representative_dna
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+  fiscal_address, phone_number, legal_representative_name, legal_representative_dna,
+  given_names, surnames, birth_date
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING *`;
 
 /** @param {Record<string, any>} body */
@@ -83,12 +85,24 @@ export async function login(req, res) {
 	const user = rows[0] ?? null;
 	const passwordOk = await verifyPassword(req.body.password, user?.password_hash);
 	if (!user || !passwordOk || !user.is_active) {
+		await recordSecurityEvent(getPool(), {
+			...securityRequest(req),
+			tipo: 'ingreso_fallido',
+			userId: null,
+			datos: { cuenta: String(req.body.email ?? '') }
+		});
 		throw new HttpError(401, ERROR_CODES.UNAUTHORIZED, 'Credenciales inválidas.');
 	}
 
 	const taxpayerResult = await getPool().query('SELECT * FROM taxpayers WHERE user_id = $1', [
 		user.id
 	]);
+	await recordSecurityEvent(getPool(), {
+		...securityRequest(req),
+		tipo: 'ingreso',
+		userId: user.id,
+		datos: { cuenta: user.email }
+	});
 	setSessionCookie(res, signSessionToken(user.id));
 	res.json({
 		user: toUser(user),

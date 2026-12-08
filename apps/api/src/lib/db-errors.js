@@ -16,7 +16,7 @@ export function conflictFromDb(err) {
 		});
 	}
 	if (constraint === 'taxpayers_rif_number_key') {
-		return new HttpError(409, ERROR_CODES.CONFLICT, 'Ya existe un contribuyente con ese RIF.', {
+		return new HttpError(409, ERROR_CODES.CONFLICT, 'Ya existe un expediente con ese documento.', {
 			field: 'rifNumber'
 		});
 	}
@@ -28,6 +28,11 @@ export function conflictFromDb(err) {
 	if (constraint === 'payments_reference_key' || constraint === 'payments_account_reference_key') {
 		return new HttpError(409, ERROR_CODES.CONFLICT, 'Esa referencia bancaria ya está registrada.', {
 			field: 'bankReferenceNumber'
+		});
+	}
+	if (constraint === 'bank_accounts_account_number_key') {
+		return new HttpError(409, ERROR_CODES.CONFLICT, 'Ese número de cuenta ya está registrado.', {
+			field: 'accountNumber'
 		});
 	}
 	if (constraint === 'payments_one_open_subject') {

@@ -1,5 +1,12 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { PAYMENT_STATUS, PAYMENT_SUBJECTS, ROYALTY_PAYMENT_FORMS, TAX_TYPES } from '@satet/shared';
+import {
+	PAYMENT_STATUS,
+	PAYMENT_SUBJECTS,
+	ROYALTY_PAYMENT_FORMS,
+	TAX_TYPES,
+	VENEZUELAN_BANKS,
+	bankLabel
+} from '@satet/shared';
 import { periodLabel } from '#lib/mining.js';
 import { formatVedText } from '#lib/payments.js';
 import { apiFetch, readApiError } from '#lib/server/api.js';
@@ -132,8 +139,12 @@ export const load = async ({ fetch, cookies, url, parent }) => {
 		paymentsResult.error
 	].find(Boolean);
 
+	const banksResult = await readJson(fetch, cookies, '/banks');
+	const banks = banksResult.body?.banks ?? VENEZUELAN_BANKS.map((bank) => ({ ...bank, isActive: true }));
+
 	return {
 		taxpayer,
+		banks,
 		accounts: accountsResult.body?.accounts ?? [],
 		accountsError: accountsResult.error,
 		obligations,
@@ -177,11 +188,17 @@ export const actions = {
 		if (voucherRead.error) return fail(400, { values, message: voucherRead.error });
 
 		/** @type {Record<string, unknown>} */
+		const originBank = bankLabel(values.originBankCode);
+		if (!originBank) {
+			return fail(400, { values, message: 'Elige el banco de origen.' });
+		}
+
 		const body = {
 			taxType: values.taxType,
 			bankAccountId: values.bankAccountId,
 			bankReferenceNumber: values.bankReferenceNumber,
-			originBank: values.originBank,
+			originBank,
+			originBankCode: values.originBankCode,
 			paymentDate: values.paymentDate,
 			amountPaidVed: cents / 100,
 			voucher: voucherRead.voucher

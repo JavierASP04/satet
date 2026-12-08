@@ -11,7 +11,7 @@
 	/** @param {string} status */
 	function tone(status) {
 		if (status === 'ACTIVO') return 'ok';
-		if (status === 'ANULADO') return 'bad';
+		if (status === 'ANULADO' || status === 'RECHAZADO') return 'bad';
 		return 'used';
 	}
 </script>
@@ -19,7 +19,7 @@
 <Screen
 	module="04"
 	title="Mis timbres fiscales"
-	description="Tasa vigente y los timbres emitidos en esta sesión."
+	description="Tasa vigente y todos los timbres que has comprado. La planilla se imprime cuando el pago está aprobado."
 	ready
 >
 	<div class="stack">
@@ -30,7 +30,7 @@
 				<div class="figure">
 					<p class="kicker">Tasa vigente</p>
 					<p class="amount">{formatRate(data.rate.rateInVed)}</p>
-					<p class="unit">VED por 1 EUR</p>
+					<p class="unit">VES por 1 EUR</p>
 				</div>
 				<div class="meta">
 					<dl>
@@ -44,7 +44,7 @@
 						</div>
 						<div>
 							<dt>Conversión</dt>
-							<dd>1 EUR = {formatRate(data.rate.rateInVed)} VED</dd>
+							<dd>1 EUR = {formatRate(data.rate.rateInVed)} VES</dd>
 						</div>
 					</dl>
 					<Button href="/timbres/comprar">Comprar timbre</Button>
@@ -54,24 +54,24 @@
 			<section class="empty">
 				<p class="kicker">Tasa vigente</p>
 				<h2>Sin tasa vigente</h2>
-				<p>Todavía no hay una tasa EUR/VED registrada para hoy ni para un día anterior.</p>
+				<p>Todavía no hay una tasa EUR/VES registrada para hoy ni para un día anterior.</p>
 				<Button href="/timbres/comprar">Ver el tabulador</Button>
 			</section>
 		{/if}
 
 		{#if data.stamps.length === 0}
 			<section class="empty">
-				<p class="kicker">Esta sesión</p>
-				<h2>Sin timbres emitidos</h2>
+				<p class="kicker">Compras</p>
+				<h2>Sin timbres comprados</h2>
 				<p>
-					Los timbres que emitas quedan aquí, con su PDF, hasta que cierres la sesión. El servicio no
-					entrega el historial de la cuenta.
+					Los timbres que compres quedan en esta tabla. Cuando administración apruebe el pago,
+					puedes imprimir la planilla con su código QR.
 				</p>
 			</section>
 		{:else}
 			<p class="note">
-				{data.stamps.length === 1 ? '1 timbre emitido' : `${data.stamps.length} timbres emitidos`} en
-				esta sesión. Al salir se borran de esta lista.
+				{data.stamps.length === 1 ? '1 timbre comprado' : `${data.stamps.length} timbres comprados`}.
+				La planilla, con su QR, se imprime cuando el pago está aprobado.
 			</p>
 			<DataTable>
 				<thead>
@@ -105,7 +105,19 @@
 							<td>
 								<span class="pill {tone(stamp.status)}">{stampStatusLabel(stamp.status)}</span>
 							</td>
-							<td><a href="/timbres/{stamp.uuid}/pdf">PDF</a></td>
+							<td>
+								{#if stamp.status === 'ACTIVO' || stamp.status === 'CONSUMIDO'}
+									<a href="/timbres/{stamp.uuid}/pdf" target="_blank" rel="noopener">
+										Imprimir planilla
+									</a>
+								{:else if stamp.status === 'RECHAZADO'}
+									<span class="serial">Rechazado</span>
+								{:else if stamp.status === 'ANULADO'}
+									<span class="serial">Anulado</span>
+								{:else}
+									<span class="serial">Pendiente de aprobación</span>
+								{/if}
+							</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -240,13 +252,10 @@
 		overflow-wrap: anywhere;
 	}
 
-	.pill {
-		display: inline-flex;
-		padding: 0.28rem 0.7rem;
-		border-radius: 999px;
-		font-size: 0.78rem;
-		font-weight: 700;
+	td a {
+		font-weight: 650;
 	}
+
 
 	.pill.ok {
 		background: var(--ok-soft);

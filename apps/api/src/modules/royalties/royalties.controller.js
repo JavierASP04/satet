@@ -427,13 +427,13 @@ export async function downloadPdf(req, res) {
 			['RIF', royalty.rifNumber],
 			['Año', String(royalty.periodYear)],
 			['Volumen declarado', `${royalty.volumeCubicMeters} m3`],
-			['Valor comercial', `${royalty.commercialValuePerUnit} VED`],
+			['Valor comercial', `${royalty.commercialValuePerUnit} VES`],
 			['Forma de pago', royalty.paymentForm],
 			['Referencia', royalty.bankReferenceNumber ?? 'Pago en especie'],
 			['Cuenta', row.bank_name ? `${row.bank_name} ${row.account_number}` : 'No aplica']
 		],
 		totalLabel: 'Regalía',
-		total: `${royalty.amountVed} VED`
+		total: `${royalty.amountVed} VES`
 	});
 	sendPdf(res, pdf, `regalias-${royalty.id}.pdf`);
 }

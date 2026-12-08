@@ -38,5 +38,5 @@ export function formatVedText(value) {
 	return `${new Intl.NumberFormat('es-VE', {
 		minimumFractionDigits: 2,
 		maximumFractionDigits: 2
-	}).format(amount)} VED`;
+	}).format(amount)} VES`;
 }
