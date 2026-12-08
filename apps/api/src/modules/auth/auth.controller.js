@@ -29,7 +29,10 @@ function taxpayerParams(userId, body) {
 		body.fiscalAddress,
 		body.phoneNumber,
 		body.legalRepresentativeName,
-		body.legalRepresentativeDna
+		body.legalRepresentativeDna,
+		body.givenNames ?? null,
+		body.surnames ?? null,
+		body.birthDate ?? null
 	];
 }
 
