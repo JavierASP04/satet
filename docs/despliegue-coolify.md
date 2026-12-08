@@ -2,7 +2,7 @@
 
 El archivo que Coolify debe construir es `docker-compose.coolify.yml`, desde la rama `desarrollo`. El `docker-compose.yml` de la raíz solo levanta la base local y no incluye la web ni la API.
 
-La web escucha en el puerto 5390 y la API en el 4390. Postgres queda en la red interna. El esquema se aplica la primera vez que se crea el volumen; un volumen viejo no recibe las tablas nuevas solo.
+La web escucha en el puerto 5390 y la API en el 4390. Postgres queda en la red interna. Si al arrancar no existe la tabla `users`, la API aplica `database/schema.sql`. Si esa tabla ya existe, no toca los datos. El montaje del compose en Postgres solo corre cuando el volumen se crea vacío; un volumen que ya se inicializó no vuelve a ejecutarlo, y un volumen con datos tampoco recibe tablas nuevas.
 
 En el panel de Coolify, en ese recurso, hay que cargar estos valores. No están en el repositorio:
 
