@@ -404,6 +404,14 @@
 	}
 
 	@media (max-width: 860px) {
+		.bar {
+			flex-wrap: wrap;
+		}
+
+		.bar nav {
+			flex-wrap: wrap;
+		}
+
 		.mosaic {
 			grid-template-columns: 1fr 1fr;
 		}

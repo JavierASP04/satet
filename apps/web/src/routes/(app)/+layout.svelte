@@ -1,4 +1,5 @@
 <script>
+	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { APP_NAME, ROLE_LABELS } from '@satet/shared';
 	import Button from '#lib/components/Button.svelte';
@@ -145,10 +146,20 @@
 				</div>
 			</div>
 			<Notifications items={data.notifications ?? []} account={data.user.id} />
-			<Button href="/manual" variant="ghost">Manual</Button>
-			<form method="POST" action="/salir">
-				<Button type="submit" variant="ghost">Cerrar sesión</Button>
-			</form>
+			<div class="session-actions">
+				<Button href="/manual" variant="ghost">Manual</Button>
+				<form
+					method="POST"
+					action="/salir"
+					use:enhance={() => {
+						return async ({ result }) => {
+							if (result.type === 'redirect') location.assign(result.location);
+						};
+					}}
+				>
+					<Button type="submit" variant="ghost">Cerrar sesión</Button>
+				</form>
+			</div>
 		</header>
 
 		<main>
@@ -309,6 +320,12 @@
 		box-shadow: 0 10px 28px rgb(15 46 34 / 0.05);
 	}
 
+	.session-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.8rem;
+	}
+
 	.who {
 		display: flex;
 		align-items: center;
@@ -428,15 +445,24 @@
 		}
 
 		.topbar {
-			flex-wrap: nowrap;
+			flex-wrap: wrap;
 			justify-content: flex-start;
-			gap: 0.4rem;
-			overflow-x: auto;
+			gap: 0.45rem;
 			border-radius: 1.2rem;
 		}
 
-		.topbar > * {
-			flex: none;
+		.session-actions {
+			display: flex;
+			flex: 1 1 100%;
+			gap: 0.4rem;
+		}
+
+		.session-actions form {
+			flex: 1;
+		}
+
+		.session-actions :global(.btn) {
+			width: 100%;
 		}
 
 		.topbar :global(.btn) {
