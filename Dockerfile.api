@@ -12,6 +12,7 @@ RUN npm ci --omit=dev
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 COPY database/schema.sql database/schema.sql
+COPY database/seeds/dev.sql database/seeds/dev.sql
 
 ENV NODE_ENV=production
 ENV API_PORT=4390

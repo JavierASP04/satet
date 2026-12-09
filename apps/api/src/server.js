@@ -9,9 +9,14 @@ async function main() {
 		try {
 			const result = await ensureSchema(getPool());
 			console.log(
-				result === 'applied'
+				result.schema === 'applied'
 					? '[api] Esquema aplicado: la base no tenía la tabla users.'
 					: '[api] La tabla users ya existe. No se modifica el esquema.'
+			);
+			console.log(
+				result.admin === 'created'
+					? '[api] Administrador admin@satet.local creado.'
+					: '[api] El administrador admin@satet.local ya existía. No se cambia su clave.'
 			);
 		} catch (err) {
 			console.error('[api] No se pudo aplicar el esquema:', err);
