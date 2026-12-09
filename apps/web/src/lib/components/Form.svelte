@@ -4,15 +4,9 @@
 	let { columns = 1, submit, children, ...rest } = $props();
 </script>
 
-{#if submit}
-	<form class="grid" class:two={columns === 2} use:enhance={submit} {...rest}>
-		{@render children()}
-	</form>
-{:else}
-	<form class="grid" class:two={columns === 2} {...rest}>
-		{@render children()}
-	</form>
-{/if}
+<form class="grid" class:two={columns === 2} use:enhance={submit ?? (() => {})} {...rest}>
+	{@render children()}
+</form>
 
 <style>
 	.grid {
