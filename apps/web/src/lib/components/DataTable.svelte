@@ -10,7 +10,9 @@
 
 <style>
 	.wrap {
+		max-width: 100%;
 		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
 		border: 1px solid var(--line);
 		border-radius: 1.35rem;
 		background: var(--surface);

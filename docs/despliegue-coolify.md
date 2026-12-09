@@ -8,7 +8,7 @@ En el panel de Coolify, en ese recurso, hay que cargar estos valores. No están 
 
 - `POSTGRES_PASSWORD`
 - `JWT_SECRET`, de 32 caracteres o más. Con uno corto o el de desarrollo, la API no arranca.
-- `WEB_ORIGIN`, la dirección pública https de la web. Si falta, el código del timbre queda apuntando a localhost.
+- `WEB_ORIGIN`, la dirección pública https de la web. En este despliegue es `https://satet.me`. Si falta, el código del timbre queda apuntando a localhost. La web también acepta el formulario de cerrar sesión cuando el navegador entra por `https://www.satet.me`.
 - `SESSION_COOKIE_SECURE=true` cuando la entrada del público es https. En producción la API no arranca si queda en false.
 
 No hace falta Redis para que el sistema arranque. Las claves de Banco de Venezuela y Banco Plaza se cargan después, en la pantalla Bancos, y esas consultas nacen apagadas.
