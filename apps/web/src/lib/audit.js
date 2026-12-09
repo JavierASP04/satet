@@ -156,9 +156,9 @@ const DOCUMENTS = {
 };
 
 const PAYMENT_FORMS = {
-	DINERO_TOTAL: 'Dinero, en un solo pago',
-	DINERO_FRACCIONADO: 'Dinero, fraccionado',
-	ESPECIE: 'En especie'
+	DINERO_TOTAL: 'Pago completo',
+	DINERO_FRACCIONADO: 'Por partes',
+	ESPECIE: 'Por especie'
 };
 
 const ACTIVITIES = {

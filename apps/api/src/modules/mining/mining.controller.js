@@ -11,6 +11,7 @@ import { writeAudit } from '../../lib/audit.js';
 import { assertBankReferenceAvailable } from '../../lib/bank-reference.js';
 import { HttpError } from '../../lib/http.js';
 import { requireBankAccount } from '../../lib/payment-fields.js';
+import { publicWebOrigin } from '../../config/env.js';
 import { renderPlanilla, sendPdf } from '../../lib/planilla.js';
 import { toMiningDeclaration } from '../../lib/present.js';
 import { requestMeta } from '../../lib/request-meta.js';
@@ -480,7 +481,8 @@ export async function downloadPdf(req, res) {
 			])
 		},
 		totalLabel: 'Total',
-		total: `${declaration.totalVed} VES`
+		total: `${declaration.totalVed} VES`,
+		link: `${publicWebOrigin()}/consulta/mineria/${declaration.id}`
 	});
 	sendPdf(res, pdf, `mineria-${declaration.id}.pdf`);
 }
@@ -529,4 +531,41 @@ export async function updateTaxRates(req, res) {
 	} finally {
 		client.release();
 	}
+}
+
+const PUBLIC_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** GET /mining/public/:id */
+export async function publicDeclaration(req, res) {
+	if (!PUBLIC_ID.test(String(req.params.id ?? ''))) {
+		throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró la declaración.');
+	}
+	const { rows } = await getPool().query(
+		`SELECT d.period_year, d.period_month, d.total_ved::text AS total_ved,
+		        d.bank_reference_number, d.origin_bank, d.status,
+		        t.company_name, t.rif_number, b.bank_name, b.account_number
+		 FROM mining_declarations d
+		 JOIN taxpayers t ON t.id = d.taxpayer_id
+		 JOIN bank_accounts b ON b.id = d.bank_account_id
+		 WHERE d.id = $1 AND d.status = 'VERIFICADO'`,
+		[req.params.id]
+	);
+	const row = rows[0];
+	if (!row) throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró la declaración.');
+	res.json({
+		kicker: 'Impuesto minero',
+		title: `${row.period_month}/${row.period_year}`,
+		status: row.status,
+		statusLabel: 'Aprobada',
+		facts: [
+			['Contribuyente', row.company_name],
+			['Documento', row.rif_number],
+			['Período', `${row.period_month}/${row.period_year}`],
+			['Referencia', row.bank_reference_number],
+			['Banco de origen', row.origin_bank || '—'],
+			['Cuenta', `${row.bank_name} ${row.account_number}`]
+		],
+		totalLabel: 'Total',
+		total: `${row.total_ved} VES`
+	});
 }

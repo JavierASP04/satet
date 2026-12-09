@@ -17,11 +17,14 @@
 	const yearNow = caracasDate().year;
 	const years = Array.from({ length: 6 }, (_, index) => yearNow - index);
 	const forms = [
-		{ value: 'DINERO_TOTAL', label: 'Pago total en dinero' },
-		{ value: 'DINERO_FRACCIONADO', label: 'Pago fraccionado' },
-		{ value: 'ESPECIE', label: 'Pago en especie' }
+		{ value: '', label: 'Elige la forma' },
+		{ value: 'DINERO_TOTAL', label: 'Pago completo' },
+		{ value: 'DINERO_FRACCIONADO', label: 'Por partes' },
+		{ value: 'ESPECIE', label: 'Por especie' }
 	];
-	const formLabels = Object.fromEntries(forms.map((option) => [option.value, option.label]));
+	const formLabels = Object.fromEntries(
+		forms.filter((option) => option.value).map((option) => [option.value, option.label])
+	);
 
 	/** @param {string} name @param {string} fallback */
 	function field(name, fallback) {
@@ -162,13 +165,15 @@
 							<td>{money(royalty.amountVed)}</td>
 							<td>
 								{#if !royalty.paymentForm}
-									<form method="POST" action="?/instruct" use:enhance>
+									<form class="instruct" method="POST" action="?/instruct" use:enhance>
 										<input type="hidden" name="id" value={royalty.id} />
-										<select name="paymentForm" required>
-											{#each forms as option (option.value)}
-												<option value={option.value}>{option.label}</option>
-											{/each}
-										</select>
+										<SelectField
+											label="Forma de pago"
+											name="paymentForm"
+											required
+											options={forms}
+											value=""
+										/>
 										<Button>Indicar forma de pago</Button>
 									</form>
 								{/if}
@@ -195,23 +200,25 @@
 				<tbody>
 					{#each data.royalties as royalty (royalty.id)}
 						<tr>
-							<td>{royalty.periodYear}</td>
-							<td>{royalty.volumeCubicMeters} m³</td>
-							<td>{money(royalty.commercialValuePerUnit)}</td>
-							<td>{formLabels[royalty.paymentForm] ?? royalty.paymentForm}</td>
-							<td>{money(royalty.amountVed)}</td>
-							<td>{STATUS_LABELS[royalty.status] ?? royalty.status}</td>
+							<td data-label="Año">{royalty.periodYear}</td>
+							<td data-label="Volumen">{royalty.volumeCubicMeters} m³</td>
+							<td data-label="Valor">{money(royalty.commercialValuePerUnit)}</td>
+							<td data-label="Forma">{formLabels[royalty.paymentForm] ?? 'Sin indicar'}</td>
+							<td data-label="Regalía">{money(royalty.amountVed)}</td>
+							<td data-label="Estado">{STATUS_LABELS[royalty.status] ?? royalty.status}</td>
 							<td>
 								{#if royalty.status === 'VERIFICADO'}
 									<a href="/mineria/regalias/{royalty.id}/planilla">Planilla</a>
 								{:else if isAdmin && royalty.status === 'PENDIENTE' && !royalty.paymentForm}
-									<form method="POST" action="?/instruct" use:enhance>
+									<form class="instruct" method="POST" action="?/instruct" use:enhance>
 										<input type="hidden" name="id" value={royalty.id} />
-										<select name="paymentForm" required>
-											{#each forms as option (option.value)}
-												<option value={option.value}>{option.label}</option>
-											{/each}
-										</select>
+										<SelectField
+											label="Forma de pago"
+											name="paymentForm"
+											required
+											options={forms}
+											value=""
+										/>
 										<Button>Indicar forma de pago</Button>
 									</form>
 								{:else if canResolve && royalty.status === 'PENDIENTE' && royalty.paymentForm && (royalty.paymentForm === 'ESPECIE' || royalty.bankReferenceNumber)}
@@ -317,6 +324,62 @@
 
 	form {
 		margin: 0;
+	}
+
+	.instruct {
+		display: grid;
+		gap: 0.55rem;
+		min-width: min(18rem, 100%);
+	}
+
+	@media (max-width: 800px) {
+		.stack :global(.wrap) {
+			overflow: visible;
+			border: 0;
+			background: transparent;
+			box-shadow: none;
+		}
+
+		.stack :global(table),
+		.stack :global(tbody) {
+			display: block;
+		}
+
+		.stack :global(thead) {
+			display: none;
+		}
+
+		.stack :global(tr) {
+			display: grid;
+			gap: 0.55rem;
+			margin-bottom: 0.75rem;
+			padding: 0.95rem 1rem;
+			border: 1px solid var(--line);
+			border-radius: 1.15rem;
+			background: var(--surface);
+		}
+
+		.stack :global(td) {
+			display: block;
+			padding: 0;
+			border: 0;
+			background: transparent;
+		}
+
+		.stack :global(td[data-label])::before {
+			content: attr(data-label);
+			display: block;
+			margin-bottom: 0.12rem;
+			color: var(--muted);
+			font-size: 0.68rem;
+			font-weight: 750;
+			letter-spacing: 0.05em;
+			text-transform: uppercase;
+		}
+
+		.instruct {
+			min-width: 0;
+		}
 	}
 
 	@media (max-width: 640px) {

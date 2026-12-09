@@ -12,6 +12,7 @@
 	let open = $state(false);
 	/** @type {HTMLDivElement | null} */
 	let root = $state(null);
+	let box = $state({ top: 0, right: 8, width: 320 });
 	/** @type {Record<string, string>} */
 	let seen = $state({});
 	/** @type {Record<string, string>} */
@@ -81,10 +82,20 @@
 		open = false;
 	});
 
+	function place() {
+		const rect = root?.getBoundingClientRect();
+		if (!rect) return;
+		const width = Math.min(352, window.innerWidth - 16);
+		let right = Math.max(8, window.innerWidth - rect.right);
+		if (right + width > window.innerWidth - 8) right = Math.max(8, window.innerWidth - width - 8);
+		box = { top: rect.bottom + 8, right, width };
+	}
+
 	/** @param {MouseEvent} event */
 	function toggle(event) {
 		event.stopPropagation();
 		open = !open;
+		if (open) place();
 	}
 
 	/** @param {MouseEvent} event */
@@ -99,7 +110,7 @@
 	}
 </script>
 
-<svelte:window onclick={onWindowClick} onkeydown={onKey} />
+<svelte:window onclick={onWindowClick} onkeydown={onKey} onresize={place} onscroll={place} />
 
 <div class="bell" bind:this={root}>
 	<button
@@ -123,7 +134,15 @@
 	</button>
 
 	{#if open}
-		<div class="panel" id="notificaciones" role="dialog" aria-label="Notificaciones">
+		<div
+			class="panel"
+			id="notificaciones"
+			role="dialog"
+			aria-label="Notificaciones"
+			style:top="{box.top}px"
+			style:right="{box.right}px"
+			style:width="{box.width}px"
+		>
 			<header>
 				<strong>Notificaciones</strong>
 				<div class="actions">
@@ -211,12 +230,9 @@
 	}
 
 	.panel {
-		position: absolute;
-		z-index: 30;
-		top: calc(100% + 0.45rem);
-		right: 0;
-		width: min(22rem, 78vw);
-		max-height: min(28rem, 70vh);
+		position: fixed;
+		z-index: 80;
+		max-height: min(24rem, calc(100dvh - 5.5rem));
 		overflow: auto;
 		border: 1px solid var(--line);
 		border-radius: 1.2rem;

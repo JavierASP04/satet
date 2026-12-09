@@ -12,6 +12,7 @@ import {
 
 export const miningRouter = Router();
 
+miningRouter.get('/public/:id', controller.publicDeclaration);
 miningRouter.use(authenticate);
 
 miningRouter.get('/tax-rates', controller.listTaxRates);

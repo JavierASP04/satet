@@ -28,6 +28,7 @@ const DANGER_SOFT = '#fdeceb';
  *   totalLabel: string,
  *   total: string,
  *   late?: boolean,
+ *   link?: string,
  *   image?: { png: Buffer, caption?: string }
  * }} input
  */
@@ -35,14 +36,15 @@ export async function renderPlanilla(input) {
 	const image =
 		input.image ??
 		{
-			png: await QRCode.toBuffer(planillaText(input), {
+			png: await QRCode.toBuffer(input.link || planillaText(input), {
 				type: 'png',
 				errorCorrectionLevel: 'M',
 				margin: 1,
 				width: 280
 			}),
-			caption:
-				'Al escanear el código, el teléfono muestra los datos de esta planilla en texto. No abre una página.'
+			caption: input.link
+				? 'Al escanearlo, el teléfono abre la consulta de este documento.'
+				: 'Al escanear el código, el teléfono muestra los datos de esta planilla en texto.'
 		};
 	return new Promise((resolve, reject) => {
 		const doc = new PDFDocument({

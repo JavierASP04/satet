@@ -14,6 +14,7 @@ import {
 
 export const royaltiesRouter = Router();
 
+royaltiesRouter.get('/public/:id', controller.publicRoyalty);
 royaltiesRouter.use(authenticate);
 
 royaltiesRouter.post(

@@ -13,6 +13,7 @@ import {
 
 export const onePerThousandRouter = Router();
 
+onePerThousandRouter.get('/public/:id', controller.publicFiling);
 onePerThousandRouter.use(authenticate);
 
 onePerThousandRouter.post(

@@ -47,9 +47,9 @@
 									<strong>{declaration.companyName}</strong>
 									<div class="sub">{declaration.rifNumber}</div>
 								</td>
-								<td>{periodLabel(declaration.periodYear, declaration.periodMonth)}</td>
-								<td>{money(declaration.totalVed)}</td>
-								<td>
+								<td data-label="Período">{periodLabel(declaration.periodYear, declaration.periodMonth)}</td>
+								<td data-label="Total">{money(declaration.totalVed)}</td>
+								<td data-label="Aviso">
 									{#if declaration.isExtemporaneous}
 										<span class="late">Fuera de tiempo</span>
 									{:else}
@@ -87,9 +87,9 @@
 									<strong>{royalty.companyName}</strong>
 									<div class="sub">{royalty.rifNumber}</div>
 								</td>
-								<td>{royalty.periodYear}</td>
-								<td>{money(royalty.amountVed)}</td>
-								<td>
+								<td data-label="Año">{royalty.periodYear}</td>
+								<td data-label="Monto">{money(royalty.amountVed)}</td>
+								<td class="decision">
 									<form method="POST" action="?/resolveRoyalty" use:enhance use:confirmSubmit>
 										<input type="hidden" name="id" value={royalty.id} />
 										<input type="hidden" name="decision" value="APROBAR" />
@@ -225,25 +225,28 @@
 			background: transparent;
 		}
 
-		.decide span {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
+		section :global(td[data-label])::before {
+			content: attr(data-label);
+			display: block;
+			margin-bottom: 0.12rem;
+			color: var(--muted);
+			font-size: 0.68rem;
+			font-weight: 750;
+			letter-spacing: 0.05em;
+			text-transform: uppercase;
+		}
+
+		.decision {
+			padding-top: 0.35rem;
+			border-top: 1px solid var(--line);
+		}
+
+		form,
+		.reject {
+			width: 100%;
 		}
 
 		.decide {
-			width: 2.6rem;
-			height: 2.6rem;
-			padding: 0;
-		}
-
-		form {
-			width: fit-content;
-		}
-
-		.reject {
 			width: 100%;
 		}
 	}

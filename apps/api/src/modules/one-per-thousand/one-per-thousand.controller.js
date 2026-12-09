@@ -11,6 +11,7 @@ import { writeAudit } from '../../lib/audit.js';
 import { assertBankReferenceAvailable } from '../../lib/bank-reference.js';
 import { HttpError } from '../../lib/http.js';
 import { requireBankAccount } from '../../lib/payment-fields.js';
+import { publicWebOrigin } from '../../config/env.js';
 import { renderPlanilla, sendPdf } from '../../lib/planilla.js';
 import { toOnePerThousand } from '../../lib/present.js';
 import { requestMeta } from '../../lib/request-meta.js';
@@ -404,7 +405,48 @@ export async function downloadPdf(req, res) {
 			])
 		},
 		totalLabel: 'Impuesto total',
-		total: ved(filing.total_tax_ved)
+		total: ved(filing.total_tax_ved),
+		link: `${publicWebOrigin()}/consulta/uno-por-mil/${filing.id}`
 	});
 	sendPdf(res, pdf, `uno-por-mil-${filing.id}.pdf`, true);
+}
+
+const PUBLIC_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** GET /one-per-thousand/public/:id */
+export async function publicFiling(req, res) {
+	if (!PUBLIC_ID.test(String(req.params.id ?? ''))) {
+		throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró la carga.');
+	}
+	const { rows } = await getPool().query(
+		`SELECT f.total_tax_ved::text AS total_tax_ved, f.bank_reference_number, f.origin_bank,
+		        f.status, t.company_name, t.rif_number, b.bank_name, b.account_number
+		 FROM one_per_thousand_filings f
+		 JOIN taxpayers t ON t.id = f.taxpayer_id
+		 JOIN bank_accounts b ON b.id = f.bank_account_id
+		 WHERE f.id = $1 AND f.status = 'VERIFICADO'`,
+		[req.params.id]
+	);
+	const filing = rows[0];
+	if (!filing) throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró la carga.');
+	const orders = await getPool().query(
+		`SELECT COUNT(*)::int AS orders FROM one_per_thousand_declarations WHERE filing_id = $1`,
+		[req.params.id]
+	);
+	res.json({
+		kicker: 'Impuesto 1 x 1000',
+		title: 'Carga aprobada',
+		status: filing.status,
+		statusLabel: 'Aprobada',
+		facts: [
+			['Contribuyente', filing.company_name],
+			['Documento', filing.rif_number],
+			['Órdenes', String(orders.rows[0]?.orders ?? 0)],
+			['Referencia', filing.bank_reference_number],
+			['Banco de origen', filing.origin_bank || '—'],
+			['Cuenta', `${filing.bank_name} ${groupedAccount(filing.account_number)}`]
+		],
+		totalLabel: 'Impuesto total',
+		total: ved(filing.total_tax_ved)
+	});
 }

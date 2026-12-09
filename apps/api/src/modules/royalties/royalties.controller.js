@@ -14,6 +14,7 @@ import { assertBankReferenceAvailable } from '../../lib/bank-reference.js';
 import { conflictFromDb } from '../../lib/db-errors.js';
 import { HttpError } from '../../lib/http.js';
 import { requireBankAccount } from '../../lib/payment-fields.js';
+import { publicWebOrigin } from '../../config/env.js';
 import { renderPlanilla, sendPdf } from '../../lib/planilla.js';
 import { requestMeta } from '../../lib/request-meta.js';
 import { readVoucher } from '../../lib/voucher.js';
@@ -430,13 +431,64 @@ export async function downloadPdf(req, res) {
 			['Año', String(royalty.periodYear)],
 			['Volumen declarado', `${royalty.volumeCubicMeters} m3`],
 			['Valor comercial', `${royalty.commercialValuePerUnit} VES`],
-			['Forma de pago', royalty.paymentForm],
+			['Forma de pago', royaltyFormLabel(royalty.paymentForm)],
 			['Referencia', royalty.bankReferenceNumber ?? 'Pago en especie'],
 			['Banco de origen', royalty.originBank || '—'],
 			['Cuenta', row.bank_name ? `${row.bank_name} ${row.account_number}` : 'No aplica']
 		],
 		totalLabel: 'Regalía',
-		total: `${royalty.amountVed} VES`
+		total: `${royalty.amountVed} VES`,
+		link: `${publicWebOrigin()}/consulta/regalias/${royalty.id}`
 	});
 	sendPdf(res, pdf, `regalias-${royalty.id}.pdf`);
+}
+
+const PUBLIC_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** @param {string | null | undefined} form */
+function royaltyFormLabel(form) {
+	if (form === ROYALTY_PAYMENT_FORMS.DINERO_TOTAL) return 'Pago completo';
+	if (form === ROYALTY_PAYMENT_FORMS.DINERO_FRACCIONADO) return 'Por partes';
+	if (form === ROYALTY_PAYMENT_FORMS.ESPECIE) return 'Por especie';
+	return form || '—';
+}
+
+/** GET /royalties/public/:id */
+export async function publicRoyalty(req, res) {
+	if (!PUBLIC_ID.test(String(req.params.id ?? ''))) {
+		throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró la regalía.');
+	}
+	const { rows } = await getPool().query(
+		`SELECT r.period_year, r.volume_cubic_meters::text AS volume_cubic_meters,
+		        r.commercial_value_per_unit::text AS commercial_value_per_unit,
+		        r.amount_ved::text AS amount_ved, r.payment_form, r.bank_reference_number,
+		        r.origin_bank, r.status, t.company_name, t.rif_number,
+		        b.bank_name, b.account_number
+		 FROM mining_royalties r
+		 JOIN taxpayers t ON t.id = r.taxpayer_id
+		 LEFT JOIN bank_accounts b ON b.id = r.bank_account_id
+		 WHERE r.id = $1 AND r.status = 'VERIFICADO'`,
+		[req.params.id]
+	);
+	const row = rows[0];
+	if (!row) throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró la regalía.');
+	res.json({
+		kicker: 'Regalía minera',
+		title: String(row.period_year),
+		status: row.status,
+		statusLabel: 'Aprobada',
+		facts: [
+			['Contribuyente', row.company_name],
+			['Documento', row.rif_number],
+			['Año', String(row.period_year)],
+			['Volumen', `${row.volume_cubic_meters} m³`],
+			['Valor comercial', `${row.commercial_value_per_unit} VES`],
+			['Forma de pago', royaltyFormLabel(row.payment_form)],
+			['Referencia', row.bank_reference_number || 'Pago en especie'],
+			['Banco de origen', row.origin_bank || '—'],
+			['Cuenta', row.bank_name ? `${row.bank_name} ${row.account_number}` : 'No aplica']
+		],
+		totalLabel: 'Regalía',
+		total: `${row.amount_ved} VES`
+	});
 }

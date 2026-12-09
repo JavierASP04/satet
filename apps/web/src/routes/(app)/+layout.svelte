@@ -22,6 +22,19 @@
 		if (event.key === 'Escape') menuOpen = false;
 	}
 
+	function leave() {
+		return async ({ result }) => {
+			const payload = result.type === 'success' ? result.data : null;
+			const next =
+				result.type === 'redirect'
+					? result.location
+					: payload?.type === 'redirect'
+						? payload.location
+						: '/login';
+			globalThis.location.replace(next);
+		};
+	}
+
 	/**
 	 * @param {string} pathname
 	 * @param {string} href
@@ -122,8 +135,14 @@
 					</ul>
 				</div>
 			{/each}
-		</nav>
-	</aside>
+			</nav>
+			<div class="side-foot">
+				<a href="/manual">Manual</a>
+				<form method="POST" action="/salir" use:enhance={leave}>
+					<button type="submit">Cerrar sesión</button>
+				</form>
+			</div>
+		</aside>
 
 	<div class="workspace">
 		<header class="topbar">
@@ -153,22 +172,7 @@
 					</svg>
 					<span>Manual</span>
 				</a>
-				<form
-					method="POST"
-					action="/salir"
-					use:enhance={() => {
-						return async ({ result }) => {
-							const data = result.type === 'success' ? result.data : null;
-							const next =
-								result.type === 'redirect'
-									? result.location
-									: data?.type === 'redirect'
-										? data.location
-										: '/login';
-							globalThis.location.replace(next);
-						};
-					}}
-				>
+				<form method="POST" action="/salir" use:enhance={leave}>
 					<button class="tool" type="submit" aria-label="Cerrar sesión">
 						<svg viewBox="0 0 24 24" aria-hidden="true">
 							<path d="M10 7V5a2 2 0 0 1 2-2h7v18h-7a2 2 0 0 1-2-2v-2" />
@@ -327,16 +331,53 @@
 	}
 
 	.topbar {
+		position: relative;
+		z-index: 20;
 		display: flex;
 		align-items: center;
 		justify-content: flex-end;
 		gap: 0.8rem;
 		margin-bottom: 1rem;
 		padding: 0.45rem 0.5rem 0.45rem 0.7rem;
+		overflow: visible;
 		border: 1px solid var(--line);
 		border-radius: 999px;
 		background: var(--surface);
 		box-shadow: 0 10px 28px rgb(15 46 34 / 0.05);
+	}
+
+	.side-foot {
+		display: grid;
+		gap: 0.45rem;
+		margin-top: auto;
+		padding: 0.85rem 0.45rem 0.2rem;
+	}
+
+	.side-foot a,
+	.side-foot button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 2.5rem;
+		padding: 0.4rem 0.8rem;
+		border: 1px solid rgb(255 255 255 / 0.18);
+		border-radius: 999px;
+		background: rgb(255 255 255 / 0.08);
+		color: #fff;
+		font: inherit;
+		font-weight: 700;
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.side-foot form {
+		margin: 0;
+	}
+
+	@media (min-width: 901px) {
+		.side-foot {
+			display: none;
+		}
 	}
 
 	.session-actions {
@@ -491,15 +532,14 @@
 		}
 
 		.topbar {
-			flex-wrap: wrap;
+			flex-wrap: nowrap;
 			justify-content: flex-start;
 			gap: 0.45rem;
-			border-radius: 1.2rem;
+			border-radius: 1.15rem;
 		}
 
 		.session-actions {
-			flex: none;
-			margin-left: auto;
+			display: none;
 		}
 
 		.session-actions form {
