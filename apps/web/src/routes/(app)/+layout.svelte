@@ -165,7 +165,7 @@
 			</div>
 			<Notifications items={data.notifications ?? []} account={data.user.id} />
 			<div class="session-actions">
-				<a class="tool" href="/manual" aria-label="Manual">
+				<a class="tool manual" href="/manual" aria-label="Manual">
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						<path d="M5 4.5h9.5A3.5 3.5 0 0 1 18 8v11.5H8.5A3.5 3.5 0 0 0 5 23Z" />
 						<path d="M5 4.5A3.5 3.5 0 0 1 8.5 8H18" />
@@ -539,6 +539,12 @@
 		}
 
 		.session-actions {
+			display: flex;
+			flex: none;
+			margin-left: 0.15rem;
+		}
+
+		.session-actions .manual {
 			display: none;
 		}
 

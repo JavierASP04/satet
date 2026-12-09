@@ -73,6 +73,7 @@
 				{data.stamps.length === 1 ? '1 timbre comprado' : `${data.stamps.length} timbres comprados`}.
 				La planilla, con su QR, se imprime cuando el pago está aprobado.
 			</p>
+			<div class="requests">
 			<DataTable>
 				<thead>
 					<tr>
@@ -94,18 +95,18 @@
 									<p class="serial">{stamp.taxpayer}{stamp.rif ? ` · ${stamp.rif}` : ''}</p>
 								{/if}
 							</td>
-							<td>{formatEur(stamp.amountEur)}</td>
-							<td>
+							<td data-label="Euros">{formatEur(stamp.amountEur)}</td>
+							<td data-label="Bolívares">
 								{formatVed(Number(stamp.amountVed))}
 								{#if stamp.bcvRate}
 									<p class="serial">Tasa {formatRate(stamp.bcvRate)}</p>
 								{/if}
 							</td>
-							<td>{formatRegisteredAt(stamp.issuedAt)}</td>
-							<td>
+							<td data-label="Emitido">{formatRegisteredAt(stamp.issuedAt)}</td>
+							<td data-label="Estado">
 								<span class="pill {tone(stamp.status)}">{stampStatusLabel(stamp.status)}</span>
 							</td>
-							<td>
+							<td class="open">
 								{#if stamp.status === 'ACTIVO' || stamp.status === 'CONSUMIDO'}
 									<a href="/timbres/{stamp.uuid}/pdf" target="_blank" rel="noopener">
 										Imprimir planilla
@@ -122,6 +123,7 @@
 					{/each}
 				</tbody>
 			</DataTable>
+			</div>
 		{/if}
 	</div>
 </Screen>
@@ -279,6 +281,57 @@
 
 		.figure {
 			min-height: 12rem;
+		}
+
+		.requests :global(.wrap) {
+			overflow: visible;
+			border: 0;
+			background: transparent;
+			box-shadow: none;
+		}
+
+		.requests :global(table),
+		.requests :global(tbody) {
+			display: block;
+		}
+
+		.requests :global(thead) {
+			display: none;
+		}
+
+		.requests :global(tr) {
+			display: grid;
+			gap: 0.45rem;
+			margin-bottom: 0.75rem;
+			padding: 0.95rem 1rem;
+			border: 1px solid var(--line);
+			border-radius: 1.15rem;
+			background: var(--surface);
+		}
+
+		.requests :global(td) {
+			display: block;
+			min-width: 0;
+			padding: 0;
+			border: 0;
+			background: transparent;
+			overflow-wrap: anywhere;
+		}
+
+		.requests :global(td[data-label])::before {
+			content: attr(data-label);
+			display: block;
+			margin-bottom: 0.12rem;
+			color: var(--muted);
+			font-size: 0.68rem;
+			font-weight: 750;
+			letter-spacing: 0.05em;
+			text-transform: uppercase;
+		}
+
+		.open {
+			padding-top: 0.35rem;
+			border-top: 1px solid var(--line);
 		}
 	}
 </style>

@@ -5,10 +5,24 @@
 	import ViewLink from '#lib/components/ViewLink.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import { confirmSubmit } from '#lib/confirm-decision.js';
+	import SelectField from '#lib/components/SelectField.svelte';
 	import TextField from '#lib/components/TextField.svelte';
 	import { money, periodLabel } from '#lib/mining.js';
 
 	let { data, form } = $props();
+
+	const forms = [
+		{ value: '', label: 'Elige la forma' },
+		{ value: 'DINERO_TOTAL', label: 'Pago completo' },
+		{ value: 'DINERO_FRACCIONADO', label: 'Por partes' },
+		{ value: 'ESPECIE', label: 'Por especie' }
+	];
+	const formLabels = {
+		DINERO_TOTAL: 'Pago completo',
+		DINERO_FRACCIONADO: 'Por partes',
+		ESPECIE: 'Por especie'
+	};
+	const isAdmin = $derived(data.user?.role === 'ADMIN_SISTEMA');
 </script>
 
 <Screen
@@ -77,6 +91,7 @@
 							<th>Contribuyente</th>
 							<th>Año</th>
 							<th>Monto</th>
+							<th>Forma</th>
 							<th></th>
 						</tr>
 					</thead>
@@ -89,15 +104,34 @@
 								</td>
 								<td data-label="Año">{royalty.periodYear}</td>
 								<td data-label="Monto">{money(royalty.amountVed)}</td>
+								<td data-label="Forma">{formLabels[royalty.paymentForm] ?? 'Sin indicar'}</td>
 								<td class="decision">
-									<form method="POST" action="?/resolveRoyalty" use:enhance use:confirmSubmit>
-										<input type="hidden" name="id" value={royalty.id} />
-										<input type="hidden" name="decision" value="APROBAR" />
-										<button class="decide ok" type="submit" aria-label="Aprobar">
-											<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
-											<span>Aprobar</span>
-										</button>
-									</form>
+									{#if !royalty.paymentForm && isAdmin}
+										<form class="instruct" method="POST" action="?/instruct" use:enhance>
+											<input type="hidden" name="id" value={royalty.id} />
+											<SelectField
+												label="Forma de pago"
+												name="paymentForm"
+												required
+												options={forms}
+												value=""
+											/>
+											<button class="decide ok" type="submit">Indicar forma</button>
+										</form>
+									{:else if !royalty.paymentForm}
+										<p class="wait">Falta que el administrador indique la forma de pago.</p>
+									{:else if royalty.paymentForm !== 'ESPECIE' && !royalty.bankReferenceNumber}
+										<p class="wait">Espera el pago del contribuyente.</p>
+									{:else}
+										<form method="POST" action="?/resolveRoyalty" use:enhance use:confirmSubmit>
+											<input type="hidden" name="id" value={royalty.id} />
+											<input type="hidden" name="decision" value="APROBAR" />
+											<button class="decide ok" type="submit" aria-label="Aprobar">
+												<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+												<span>Aprobar</span>
+											</button>
+										</form>
+									{/if}
 									<form class="reject" method="POST" action="?/resolveRoyalty" use:enhance use:confirmSubmit>
 										<input type="hidden" name="id" value={royalty.id} />
 										<input type="hidden" name="decision" value="RECHAZAR" />
@@ -144,10 +178,16 @@
 	}
 
 	form,
-	.reject {
+	.reject,
+	.instruct {
 		display: grid;
 		gap: 0.45rem;
 		margin: 0 0 0.45rem;
+	}
+
+	.wait {
+		margin: 0 0 0.45rem;
+		color: var(--muted);
 	}
 
 	.open {
@@ -241,13 +281,16 @@
 			border-top: 1px solid var(--line);
 		}
 
-		form,
-		.reject {
-			width: 100%;
+		.decision {
+			display: grid;
 		}
 
+		form,
+		.reject,
+		.instruct,
 		.decide {
 			width: 100%;
+			min-width: 0;
 		}
 	}
 </style>

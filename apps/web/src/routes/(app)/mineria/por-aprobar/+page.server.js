@@ -25,6 +25,23 @@ export const load = async ({ fetch, cookies }) => {
 };
 
 export const actions = {
+	instruct: async ({ request, fetch, cookies }) => {
+		const data = await request.formData();
+		const id = text(data, 'id');
+		const paymentForm = text(data, 'paymentForm');
+		const response = await apiFetch(fetch, `/royalties/${id}/instruct`, {
+			method: 'POST',
+			headers: sessionHeaders(cookies),
+			body: JSON.stringify({ paymentForm })
+		});
+		if (!response.ok) {
+			return fail(response.status, {
+				message: await readApiError(response, 'No se pudo indicar la forma de pago.')
+			});
+		}
+		return { ok: true, message: 'Forma de pago indicada. El contribuyente ya puede pagar.' };
+	},
+
 	resolveRoyalty: async ({ request, fetch, cookies }) => {
 		const data = await request.formData();
 		const id = text(data, 'id');
