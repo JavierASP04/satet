@@ -26,14 +26,16 @@ describe('esquema de producción', () => {
 		await pool?.end();
 	});
 
-	it('aplica schema.sql en una base vacía y no lo vuelve a ejecutar si users ya existe', async () => {
+	it('aplica el esquema en una base vacía y crea el administrador sin pisar uno que ya existe', async () => {
 		const missing = await pool.query(`SELECT to_regclass('public.users') AS users`);
 		assert.equal(missing.rows[0].users, null);
 
-		assert.equal(await ensureSchema(pool), 'applied');
+		assert.deepEqual(await ensureSchema(pool), { schema: 'applied', admin: 'created' });
 
-		const created = await pool.query(`SELECT to_regclass('public.users') AS users`);
-		assert.equal(created.rows[0].users, 'users');
+		const created = await pool.query(
+			`SELECT email, role FROM users WHERE email = 'admin@satet.local'`
+		);
+		assert.deepEqual(created.rows, [{ email: 'admin@satet.local', role: 'ADMIN_SISTEMA' }]);
 		const accounts = await pool.query('SELECT count(*)::int AS n FROM bank_accounts');
 		assert.equal(accounts.rows[0].n, 5);
 
@@ -41,14 +43,30 @@ describe('esquema de producción', () => {
 			`INSERT INTO users (email, password_hash, role)
        VALUES ('queda@satet.local', 'hash', 'CONTRIBUYENTE')`
 		);
+		await pool.query(
+			`UPDATE users SET password_hash = 'cambiada' WHERE email = 'admin@satet.local'`
+		);
 
-		assert.equal(await ensureSchema(pool), 'present');
+		assert.deepEqual(await ensureSchema(pool), { schema: 'present', admin: 'kept' });
 
-		const kept = await pool.query(`SELECT email FROM users`);
+		const kept = await pool.query(`SELECT email, password_hash FROM users ORDER BY email`);
 		assert.deepEqual(
 			kept.rows.map((row) => row.email),
-			['queda@satet.local']
+			['admin@satet.local', 'queda@satet.local']
 		);
+		assert.equal(kept.rows[0].password_hash, 'cambiada');
+
+		await pool.query(`DELETE FROM users WHERE email = 'admin@satet.local'`);
+		assert.deepEqual(await ensureSchema(pool), { schema: 'present', admin: 'created' });
+		const restored = await pool.query(
+			`SELECT email, role, password_hash <> 'cambiada' AS restored
+       FROM users WHERE email = 'admin@satet.local'`
+		);
+		assert.deepEqual(restored.rows, [
+			{ email: 'admin@satet.local', role: 'ADMIN_SISTEMA', restored: true }
+		]);
+		const other = await pool.query(`SELECT email FROM users WHERE email = 'queda@satet.local'`);
+		assert.equal(other.rows.length, 1);
 		const accountsAfter = await pool.query('SELECT count(*)::int AS n FROM bank_accounts');
 		assert.equal(accountsAfter.rows[0].n, 5);
 	});
