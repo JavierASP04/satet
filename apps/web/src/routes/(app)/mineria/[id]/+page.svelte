@@ -78,6 +78,9 @@
 							</dl>
 						{/each}
 						<p class="when">Presentada {when(declaration.declarationDate)}</p>
+						{#if declaration.originBank}
+							<p class="when">Banco de origen {declaration.originBank}</p>
+						{/if}
 						{#if declaration.bankReferenceNumber}
 							<p class="when">Referencia {declaration.bankReferenceNumber}</p>
 						{/if}

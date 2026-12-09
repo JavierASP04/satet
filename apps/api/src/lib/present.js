@@ -105,6 +105,7 @@ export function toMiningDeclaration(row, includeTaxpayer = false) {
 		totalVed: row.total_ved,
 		isExtemporaneous: row.is_extemporaneous,
 		bankReferenceNumber: row.bank_reference_number,
+		originBank: row.origin_bank ?? null,
 		declarationDate: toIso(row.declaration_date),
 		status: row.status,
 		rejectionReason: row.rejection_reason ?? null

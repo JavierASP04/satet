@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { ROLES } from '@satet/shared';
 import { apiFetch, readApiError } from '#lib/server/api.js';
-import { readVoucherField, text } from '#lib/server/payment.js';
+import { loadOriginBanks, originBankFrom, readVoucherField, text } from '#lib/server/payment.js';
 import { sessionHeaders } from '#lib/server/session.js';
 
 async function loadAccounts(fetch, cookies) {
@@ -21,14 +21,16 @@ export const load = async ({ fetch, cookies, parent, url, locals }) => {
 		locals.user?.role === ROLES.ADMIN_SISTEMA
 			? apiFetch(fetch, '/royalties/pending', { headers: sessionHeaders(cookies) })
 			: Promise.resolve(null);
-	const [accounts, royaltiesResponse, pendingResponse] = await Promise.all([
+	const [accounts, banks, royaltiesResponse, pendingResponse] = await Promise.all([
 		taxpayer?.isApproved ? loadAccounts(fetch, cookies) : Promise.resolve([]),
+		loadOriginBanks(fetch, cookies),
 		apiFetch(fetch, '/royalties/my', { headers: sessionHeaders(cookies) }),
 		pendingPromise
 	]);
 	if (!royaltiesResponse.ok) {
 		return {
 			accounts,
+			banks,
 			royalties: [],
 			aviso,
 			avisoTone,
@@ -40,7 +42,7 @@ export const load = async ({ fetch, cookies, parent, url, locals }) => {
 	if (pendingResponse?.ok) {
 		pending = (await pendingResponse.json()).royalties ?? [];
 	}
-	return { accounts, royalties: body.royalties ?? [], pending, error: null, aviso, avisoTone };
+	return { accounts, banks, royalties: body.royalties ?? [], pending, error: null, aviso, avisoTone };
 };
 
 export const actions = {
@@ -100,14 +102,23 @@ export const actions = {
 		const id = text(data, 'id');
 		const values = {
 			bankReferenceNumber: text(data, 'bankReferenceNumber'),
-			bankAccountId: text(data, 'bankAccountId')
+			bankAccountId: text(data, 'bankAccountId'),
+			originBankCode: text(data, 'originBankCode')
 		};
+		const origin = originBankFrom(data);
 		const voucherRead = await readVoucherField(data);
-		if (voucherRead.error) return fail(400, { values, message: voucherRead.error });
+		if (!origin || voucherRead.error) {
+			return fail(400, { values, message: voucherRead.error || 'Elige el banco de origen.' });
+		}
 		const response = await apiFetch(fetch, `/royalties/${id}/pay`, {
 			method: 'POST',
 			headers: sessionHeaders(cookies),
-			body: JSON.stringify({ ...values, voucher: voucherRead.voucher })
+			body: JSON.stringify({
+				bankReferenceNumber: values.bankReferenceNumber,
+				bankAccountId: values.bankAccountId,
+				originBank: origin.label,
+				voucher: voucherRead.voucher
+			})
 		});
 		if (!response.ok) {
 			return fail(response.status, {

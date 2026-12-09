@@ -25,7 +25,7 @@ const COLUMNS = `
 	r.commercial_value_per_unit::text AS commercial_value_per_unit,
 	r.applied_rate::text AS applied_rate,
 	r.amount_ved::text AS amount_ved,
-	r.payment_form, r.payment_instructed_at, r.bank_reference_number, r.status, r.rejection_reason, r.created_at
+	r.payment_form, r.payment_instructed_at, r.bank_reference_number, r.origin_bank, r.status, r.rejection_reason, r.created_at
 `;
 
 /** @param {Record<string, any>} row @param {boolean} [includeTaxpayer] */
@@ -45,6 +45,7 @@ function present(row, includeTaxpayer = false) {
 				? row.payment_instructed_at.toISOString()
 				: (row.payment_instructed_at ?? null),
 		bankReferenceNumber: row.bank_reference_number,
+		originBank: row.origin_bank ?? null,
 		status: row.status,
 		rejectionReason: row.rejection_reason,
 		createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at
@@ -292,12 +293,13 @@ export async function registerPayment(req, res) {
 		const account = await requireBankAccount(client, req.body.bankAccountId, TAX_TYPES.MINERO);
 		await client.query(
 			`UPDATE mining_royalties
-			 SET bank_reference_number = $2, bank_account_id = $3,
-			     voucher_file_name = $4, voucher_media_type = $5, voucher_content = $6
+			 SET bank_reference_number = $2, origin_bank = $3, bank_account_id = $4,
+			     voucher_file_name = $5, voucher_media_type = $6, voucher_content = $7
 			 WHERE id = $1`,
 			[
 				row.id,
 				req.body.bankReferenceNumber,
+				req.body.originBank ?? null,
 				account.id,
 				voucher.fileName,
 				voucher.mediaType,
@@ -430,6 +432,7 @@ export async function downloadPdf(req, res) {
 			['Valor comercial', `${royalty.commercialValuePerUnit} VES`],
 			['Forma de pago', royalty.paymentForm],
 			['Referencia', royalty.bankReferenceNumber ?? 'Pago en especie'],
+			['Banco de origen', royalty.originBank || '—'],
 			['Cuenta', row.bank_name ? `${row.bank_name} ${row.account_number}` : 'No aplica']
 		],
 		totalLabel: 'Regalía',

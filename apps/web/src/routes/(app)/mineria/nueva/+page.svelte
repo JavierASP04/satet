@@ -218,8 +218,10 @@
 
 						<PaymentFields
 							accounts={data.accounts ?? []}
+							banks={data.banks}
 							reference={field('bankReferenceNumber', '')}
 							accountId={field('bankAccountId', '')}
+							originBankCode={field('originBankCode', '')}
 						/>
 
 						<div class="actions">

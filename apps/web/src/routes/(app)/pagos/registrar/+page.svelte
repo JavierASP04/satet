@@ -1,6 +1,6 @@
 <script>
 	import { untrack } from 'svelte';
-	import { TAX_TYPES } from '@satet/shared';
+	import { TAX_TYPES, VENEZUELAN_BANKS } from '@satet/shared';
 	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Form from '#lib/components/Form.svelte';
@@ -43,6 +43,15 @@
 				label: `${account.bankName} · ${account.accountNumber}`
 			}))
 	);
+	const bankOptions = $derived([
+		{ value: '', label: 'Elige el banco' },
+		...(data.banks?.length ? data.banks : VENEZUELAN_BANKS)
+			.filter((bank) => bank.isActive !== false)
+			.map((bank) => ({
+				value: bank.code,
+				label: `${bank.code} · ${bank.shortName}`
+			}))
+	]);
 	const accountValue = $derived(
 		accountOptions.some((option) => option.value === accountId)
 			? accountId
@@ -216,14 +225,13 @@
 								/>
 							{/if}
 							<div class="pair">
-								<TextField
+								<SelectField
 									label="Banco de origen"
-									name="originBank"
+									name="originBankCode"
 									required
-									minlength="2"
-									maxlength="100"
-									value={originBank}
-									oninput={(event) => (originBank = event.currentTarget.value)}
+									options={bankOptions}
+									value={originBankCode}
+									onchange={(event) => (originBankCode = event.currentTarget.value)}
 								/>
 								<TextField
 									label="Referencia"
@@ -313,6 +321,10 @@
 						<div>
 							<dt>Obligación</dt>
 							<dd>{chosen ? chosen.label : 'Sin obligación asociada'}</dd>
+						</div>
+						<div>
+							<dt>Banco de origen</dt>
+							<dd>{bankOptions.find((option) => option.value === originBankCode)?.label || '—'}</dd>
 						</div>
 						<div>
 							<dt>Referencia</dt>

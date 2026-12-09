@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { apiFetch, readApiError } from '#lib/server/api.js';
-import { readVoucherField, text } from '#lib/server/payment.js';
+import { loadOriginBanks, originBankFrom, readVoucherField, text } from '#lib/server/payment.js';
 import { sessionHeaders } from '#lib/server/session.js';
 
 export const load = async ({ fetch, cookies, parent }) => {
@@ -14,13 +14,14 @@ export const load = async ({ fetch, cookies, parent }) => {
 	} catch {
 		rates = null;
 	}
-	if (!taxpayer?.isApproved) return { accounts: [], rates };
+	const banks = await loadOriginBanks(fetch, cookies);
+	if (!taxpayer?.isApproved) return { accounts: [], rates, banks };
 	const response = await apiFetch(fetch, '/bank-accounts?taxType=MINERO', {
 		headers: sessionHeaders(cookies)
 	});
-	if (!response.ok) return { accounts: [], rates };
+	if (!response.ok) return { accounts: [], rates, banks };
 	const body = await response.json();
-	return { accounts: body.accounts ?? [], rates };
+	return { accounts: body.accounts ?? [], rates, banks };
 };
 
 export const actions = {
@@ -40,17 +41,19 @@ export const actions = {
 			periodYear: text(data, 'periodYear'),
 			periodMonth: text(data, 'periodMonth'),
 			bankReferenceNumber: text(data, 'bankReferenceNumber'),
-			bankAccountId: text(data, 'bankAccountId')
+			bankAccountId: text(data, 'bankAccountId'),
+			originBankCode: text(data, 'originBankCode')
 		};
+		const origin = originBankFrom(data);
 		const filled = lines.filter(
 			(line) => line.materialType || line.volumeCubicMeters || line.commercialValuePerUnit
 		);
 		const voucherRead = await readVoucherField(data);
-		if (voucherRead.error || filled.length === 0) {
+		if (!origin || voucherRead.error || filled.length === 0) {
 			return fail(400, {
 				values,
 				lines: filled.length > 0 ? filled : lines,
-				message: voucherRead.error || 'Agrega al menos un material.'
+				message: voucherRead.error || (!origin ? 'Elige el banco de origen.' : 'Agrega al menos un material.')
 			});
 		}
 
@@ -70,6 +73,7 @@ export const actions = {
 					})),
 					bankReferenceNumber: values.bankReferenceNumber,
 					bankAccountId: values.bankAccountId,
+					originBank: origin.label,
 					voucher: voucherRead.voucher
 				})
 			});

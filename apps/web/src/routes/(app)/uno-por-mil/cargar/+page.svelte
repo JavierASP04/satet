@@ -320,8 +320,10 @@
 							</fieldset>
 							<PaymentFields
 								accounts={data.accounts ?? []}
+								banks={data.banks}
 								reference={form?.mode === 'single' ? (form?.values?.bankReferenceNumber ?? '') : ''}
 								accountId={form?.mode === 'single' ? (form?.values?.bankAccountId ?? '') : ''}
+								originBankCode={form?.mode === 'single' ? (form?.values?.originBankCode ?? '') : ''}
 								onAccount={rememberAccount}
 							/>
 							<div class="actions">
@@ -453,8 +455,10 @@
 							</button>
 							<PaymentFields
 								accounts={data.accounts ?? []}
+								banks={data.banks}
 								reference={form?.mode === 'batch' ? (form?.values?.bankReferenceNumber ?? '') : ''}
 								accountId={form?.mode === 'batch' ? (form?.values?.bankAccountId ?? '') : ''}
+								originBankCode={form?.mode === 'batch' ? (form?.values?.originBankCode ?? '') : ''}
 								onAccount={rememberAccount}
 							/>
 							<div class="actions">

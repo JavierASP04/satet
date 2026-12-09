@@ -19,6 +19,7 @@ export const instructRoyaltySchema = z.object({
 export const payRoyaltySchema = z.object({
 	bankReferenceNumber: moneyPaymentSchema.bankReferenceNumber,
 	bankAccountId: z.uuid('Selecciona la cuenta institucional.'),
+	originBank: z.string().trim().min(2, 'Elige el banco de origen.').max(100).optional(),
 	voucher: moneyPaymentSchema.voucher
 });
 

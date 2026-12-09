@@ -162,7 +162,7 @@ export const actions = {
 			taxType: text(data, 'taxType'),
 			bankAccountId: text(data, 'bankAccountId'),
 			bankReferenceNumber: text(data, 'bankReferenceNumber'),
-			originBank: text(data, 'originBank'),
+			originBankCode: text(data, 'originBankCode'),
 			paymentDate: text(data, 'paymentDate'),
 			amountPaidVed: text(data, 'amountPaidVed'),
 			obligation: text(data, 'obligation')
