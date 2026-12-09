@@ -1,8 +1,8 @@
 <script>
 	import { enhance } from '$app/forms';
 	import Alert from '#lib/components/Alert.svelte';
-	import Button from '#lib/components/Button.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
+	import ViewLink from '#lib/components/ViewLink.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import { confirmSubmit } from '#lib/confirm-decision.js';
 	import TextField from '#lib/components/TextField.svelte';
@@ -57,7 +57,7 @@
 									{/if}
 								</td>
 								<td class="open">
-									<Button href={`/mineria/${declaration.id}`}>Ver</Button>
+									<ViewLink href={`/mineria/${declaration.id}`} />
 								</td>
 							</tr>
 						{/each}
@@ -93,13 +93,19 @@
 									<form method="POST" action="?/resolveRoyalty" use:enhance use:confirmSubmit>
 										<input type="hidden" name="id" value={royalty.id} />
 										<input type="hidden" name="decision" value="APROBAR" />
-										<Button>Aprobar</Button>
+										<button class="decide ok" type="submit" aria-label="Aprobar">
+											<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+											<span>Aprobar</span>
+										</button>
 									</form>
 									<form class="reject" method="POST" action="?/resolveRoyalty" use:enhance use:confirmSubmit>
 										<input type="hidden" name="id" value={royalty.id} />
 										<input type="hidden" name="decision" value="RECHAZAR" />
 										<TextField label="Motivo" name="rejectionReason" required maxlength="500" />
-										<Button variant="ghost">Rechazar</Button>
+										<button class="decide no" type="submit" aria-label="Rechazar">
+											<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+											<span>Rechazar</span>
+										</button>
 									</form>
 								</td>
 							</tr>
@@ -145,14 +151,100 @@
 	}
 
 	.open {
+		width: 1%;
 		white-space: nowrap;
 	}
 
-	@media (max-width: 800px) {
-		.open {
-			position: sticky;
-			right: 0;
+	.decide {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.35rem;
+		min-height: 2.5rem;
+		padding: 0.35rem 0.85rem;
+		border: 1px solid transparent;
+		border-radius: 999px;
+		font: inherit;
+		font-weight: 750;
+		cursor: pointer;
+	}
+
+	.decide svg {
+		width: 1.1rem;
+		height: 1.1rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.decide.ok {
+		background: var(--wine);
+		color: #fff;
+	}
+
+	.decide.no {
+		border-color: var(--line);
+		background: #fff;
+		color: var(--danger);
+	}
+
+	@media (max-width: 720px) {
+		section :global(.wrap) {
+			overflow: visible;
+			border: 0;
+			border-radius: 0;
+			background: transparent;
+			box-shadow: none;
+		}
+
+		section :global(table),
+		section :global(tbody) {
+			display: block;
+		}
+
+		section :global(thead) {
+			display: none;
+		}
+
+		section :global(tr) {
+			display: grid;
+			gap: 0.45rem;
+			margin-bottom: 0.75rem;
+			padding: 0.95rem 1rem;
+			border: 1px solid var(--line);
+			border-radius: 1.15rem;
 			background: var(--surface);
+		}
+
+		section :global(td) {
+			display: block;
+			padding: 0;
+			border: 0;
+			background: transparent;
+		}
+
+		.decide span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		.decide {
+			width: 2.6rem;
+			height: 2.6rem;
+			padding: 0;
+		}
+
+		form {
+			width: fit-content;
+		}
+
+		.reject {
+			width: 100%;
 		}
 	}
 </style>

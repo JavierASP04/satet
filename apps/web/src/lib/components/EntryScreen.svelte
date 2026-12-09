@@ -5,7 +5,7 @@
 <main class="screen">
 	<section class="sheet" class:wide>
 		<header>
-			<img class="satet" src="/Logo%20Satet%20sin%20fondo.png" alt="SATET" />
+			<img class="satet" src="/satet-login.png" alt="SATET" />
 			<img class="gov" src="/gobernacion-verde.png" alt="Gobierno Bolivariano de Trujillo" />
 		</header>
 		{#if toolbar}

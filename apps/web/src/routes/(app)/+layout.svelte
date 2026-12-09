@@ -2,7 +2,6 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { APP_NAME, ROLE_LABELS } from '@satet/shared';
-	import Button from '#lib/components/Button.svelte';
 	import Notifications from '#lib/components/Notifications.svelte';
 	import ConfirmDecision from '#lib/components/ConfirmDecision.svelte';
 	import { homeFor, visibleNavigation } from '#lib/navigation.js';
@@ -147,17 +146,37 @@
 			</div>
 			<Notifications items={data.notifications ?? []} account={data.user.id} />
 			<div class="session-actions">
-				<Button href="/manual" variant="ghost">Manual</Button>
+				<a class="tool" href="/manual" aria-label="Manual">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M5 4.5h9.5A3.5 3.5 0 0 1 18 8v11.5H8.5A3.5 3.5 0 0 0 5 23Z" />
+						<path d="M5 4.5A3.5 3.5 0 0 1 8.5 8H18" />
+					</svg>
+					<span>Manual</span>
+				</a>
 				<form
 					method="POST"
 					action="/salir"
 					use:enhance={() => {
 						return async ({ result }) => {
-							if (result.type === 'redirect') location.assign(result.location);
+							const data = result.type === 'success' ? result.data : null;
+							const next =
+								result.type === 'redirect'
+									? result.location
+									: data?.type === 'redirect'
+										? data.location
+										: '/login';
+							globalThis.location.replace(next);
 						};
 					}}
 				>
-					<Button type="submit" variant="ghost">Cerrar sesión</Button>
+					<button class="tool" type="submit" aria-label="Cerrar sesión">
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M10 7V5a2 2 0 0 1 2-2h7v18h-7a2 2 0 0 1-2-2v-2" />
+							<path d="M4 12h11" />
+							<path d="m12 8 4 4-4 4" />
+						</svg>
+						<span>Cerrar sesión</span>
+					</button>
 				</form>
 			</div>
 		</header>
@@ -323,7 +342,34 @@
 	.session-actions {
 		display: flex;
 		align-items: center;
-		gap: 0.8rem;
+		gap: 0.45rem;
+	}
+
+	.tool {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		min-height: 2.5rem;
+		padding: 0.35rem 0.85rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: rgb(255 255 255 / 0.7);
+		color: var(--ink);
+		font: inherit;
+		font-weight: 650;
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.tool svg {
+		width: 1.1rem;
+		height: 1.1rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 
 	.who {
@@ -452,22 +498,26 @@
 		}
 
 		.session-actions {
-			display: flex;
-			flex: 1 1 100%;
-			gap: 0.4rem;
+			flex: none;
+			margin-left: auto;
 		}
 
 		.session-actions form {
-			flex: 1;
+			display: flex;
 		}
 
-		.session-actions :global(.btn) {
-			width: 100%;
+		.tool {
+			width: 2.5rem;
+			height: 2.5rem;
+			padding: 0;
 		}
 
-		.topbar :global(.btn) {
-			min-height: 2.35rem;
-			padding: 0.35rem 0.7rem;
+		.tool span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
 		}
 
 		.who {

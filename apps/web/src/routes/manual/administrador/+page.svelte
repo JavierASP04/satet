@@ -64,7 +64,7 @@
 <section id="tablero">
 	<h2>Tablero</h2>
 	<p>
-		El tablero es el mismo que ve Recaudación: solo pagos verificados, por ramo y por corte de hora, día, semana, quincena, mes o año. Se descarga el corte en Excel y PDF, de recaudación y de timbres. No hay meta ni proyección.
+		El tablero es el mismo que ve Recaudación: pagos verificados y obligaciones ya aprobadas, por ramo y por corte de hora, día, semana, quincena, mes o año. Se descarga el corte en Excel y PDF, de recaudación y de timbres. No hay meta ni proyección.
 	</p>
 	<p>La tasa del euro y la calculadora están al pie del tablero. No modifican lo recaudado.</p>
 </section>

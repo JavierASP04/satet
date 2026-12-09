@@ -51,3 +51,12 @@ if (problems.length) {
 }
 
 export const env = parsed.data;
+
+/** Origen público del sitio. En el host, el QR debe abrir https://satet.me. */
+export function publicWebOrigin() {
+	const origin = String(env.WEB_ORIGIN || '').replace(/\/$/, '');
+	if (env.NODE_ENV === 'production' && (!origin || /localhost|127\.0\.0\.1/i.test(origin))) {
+		return 'https://satet.me';
+	}
+	return origin || 'http://localhost:5390';
+}

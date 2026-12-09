@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 
 /**
- * PNG del QR que ya firmó la API. El navegador no vuelve a firmar el texto.
+ * PNG del QR. El texto es la consulta pública del timbre.
  * @param {unknown} payload
  */
 export async function stampQrDataUrl(payload) {

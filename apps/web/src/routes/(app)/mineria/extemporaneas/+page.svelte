@@ -1,6 +1,6 @@
 <script>
 	import Alert from '#lib/components/Alert.svelte';
-	import Button from '#lib/components/Button.svelte';
+	import ViewLink from '#lib/components/ViewLink.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import { ACTIVITY_LABELS, money, periodLabel, when } from '#lib/mining.js';
@@ -80,7 +80,7 @@
 							<td class="num">{money(declaration.subtotalVed)}</td>
 							<td>{when(declaration.declarationDate)}</td>
 							<td class="open">
-								<Button href={`/mineria/${declaration.id}`}>Ver</Button>
+								<ViewLink href={`/mineria/${declaration.id}`} />
 							</td>
 						</tr>
 					{/each}
@@ -208,11 +208,6 @@
 			grid-template-columns: 1fr;
 		}
 
-		.open {
-			position: sticky;
-			right: 0;
-			background: var(--surface);
-		}
 	}
 
 	.late {

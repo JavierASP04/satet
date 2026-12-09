@@ -1,17 +1,25 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
-import { ensureSchema } from './db/ensure-schema.js';
+import { ensureOriginBankColumns, ensureSchema } from './db/ensure-schema.js';
 import { closePool, getPool } from './db/pool.js';
 import { startBcvRateScheduler } from './modules/bcv-rate/bcv-rate.job.js';
 
 async function main() {
+	if (env.NODE_ENV !== 'test') {
+		try {
+			await ensureOriginBankColumns(getPool());
+		} catch (err) {
+			console.error('[api] No se pudo asegurar el banco de origen:', err);
+		}
+	}
+
 	if (env.NODE_ENV === 'production') {
 		try {
 			const result = await ensureSchema(getPool());
 			console.log(
 				result.schema === 'applied'
 					? '[api] Esquema aplicado: la base no tenía la tabla users.'
-					: '[api] La tabla users ya existe. No se modifica el esquema.'
+					: '[api] La tabla users ya existe. Se aseguran las columnas de banco de origen.'
 			);
 			console.log(
 				result.admin === 'created'

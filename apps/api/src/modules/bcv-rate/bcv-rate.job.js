@@ -2,12 +2,7 @@ import { BCV_RATE_CRON, BCV_RATE_TIME_ZONE } from '@satet/shared';
 import { withTransaction } from '../../db/tx.js';
 import { fetchOfficialBcvEuroRate } from './bcv-rate.source.js';
 import { saveDailyBcvRate } from './bcv-rate.store.js';
-import {
-	formatDateInTimeZone,
-	msUntilNextDaily,
-	parseDailyCron,
-	shouldCatchUp
-} from './bcv-rate.time.js';
+import { formatDateInTimeZone, msUntilNextDaily, parseDailyCron } from './bcv-rate.time.js';
 
 /**
  * Consulta la tasa EUR/VED y la guarda con la fecha calendario de America/Caracas.
@@ -42,8 +37,8 @@ export async function runBcvRateJob(options = {}) {
 
 /**
  * Programa `BCV_RATE_CRON` (18:00) en America/Caracas.
- * Si el proceso arranca cuando esa hora de hoy ya pasó, ejecuta la tarea una vez.
- * No repone días anteriores.
+ * Al arrancar consulta la tasa del día, aunque falte para las 18:00.
+ * Una fila del mismo día no se duplica. No repone días anteriores.
  * @param {{
  *   run?: () => Promise<unknown>,
  *   now?: () => Date,
@@ -78,11 +73,9 @@ export function startBcvRateScheduler(options = {}) {
 		timer.unref?.();
 	};
 
-	if (shouldCatchUp(now(), hour, minute, timeZone)) {
-		Promise.resolve()
-			.then(() => run())
-			.catch(onError);
-	}
+	Promise.resolve()
+		.then(() => run())
+		.catch(onError);
 
 	arm();
 

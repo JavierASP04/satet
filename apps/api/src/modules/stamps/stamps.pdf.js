@@ -1,5 +1,6 @@
 import { STAMP_VALIDITY_DAYS } from '@satet/shared';
 import QRCode from 'qrcode';
+import { publicWebOrigin } from '../../config/env.js';
 import { renderPlanilla } from '../../lib/planilla.js';
 
 const STATUS_LABELS = {
@@ -56,28 +57,11 @@ function issuedLabel(issuedAt) {
 }
 
 /**
- * Texto que lee un teléfono. No es una dirección web.
- * @param {Parameters<typeof renderStampPdf>[0]} stamp
+ * Dirección que abre el teléfono al escanear el QR.
+ * @param {{ uuid: string }} stamp
  */
 export function stampQrText(stamp) {
-	const validity = stampValidity(stamp.issuedAt);
-	const expired = stamp.status === 'ACTIVO' && validity.expired;
-	const status = expired ? 'Vencido' : (STATUS_LABELS[stamp.status] ?? stamp.status);
-	const days = expired || stamp.status === 'CONSUMIDO' ? 0 : validity.daysRemaining;
-	return [
-		'Timbre fiscal',
-		'Gobernación del Estado Trujillo',
-		`Serial: ${stamp.uuid}`,
-		`Contribuyente: ${stamp.taxpayer || '—'}`,
-		`Documento: ${stamp.rif || '—'}`,
-		`Trámite: ${stamp.concept || stamp.feeCode || '—'}`,
-		`Emitido: ${issuedLabel(stamp.issuedAt)}`,
-		`Caduca: ${validity.expiresLabel}`,
-		`Días restantes: ${days}`,
-		`Estado: ${status}`,
-		`Monto: ${stamp.amountEur} EUR`,
-		`Bolívares: ${stamp.amountVed} VES`
-	].join('\n');
+	return `${publicWebOrigin()}/timbres/consulta/${stamp.uuid}`;
 }
 
 /**
@@ -101,7 +85,7 @@ export async function renderStampPdf(stamp) {
 	const validity = stampValidity(stamp.issuedAt);
 	return renderPlanilla({
 		title: 'Planilla de timbre fiscal',
-		intro: 'Documento del timbre aprobado. El código QR muestra los datos del timbre en texto.',
+		intro: 'Documento del timbre aprobado. El código QR abre la consulta pública del timbre.',
 		facts: [
 			['Contribuyente', stamp.taxpayer || '—'],
 			['RIF', stamp.rif || '—'],
@@ -116,7 +100,7 @@ export async function renderStampPdf(stamp) {
 		],
 		image: {
 			png,
-			caption: 'Al escanearlo, el teléfono muestra el serial, las fechas, el trámite, el estado y los datos del solicitante. No abre una página.'
+			caption: 'Al escanearlo, el teléfono abre la consulta del timbre con el serial, las fechas, el trámite y el estado.'
 		},
 		totalLabel: 'Bolívares',
 		total: `${stamp.amountVed} VES`

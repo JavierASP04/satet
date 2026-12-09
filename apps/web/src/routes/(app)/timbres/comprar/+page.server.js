@@ -57,7 +57,8 @@ export const actions = {
 			const stamp = body.stamp ?? null;
 			if (stamp) rememberIssuedStamp(cookies, url, stamp);
 			const released = stampReleased(stamp?.status);
-			const { qrPayload, ...visible } = stamp ?? {};
+			const visible = { ...(stamp ?? {}) };
+			delete visible.qrPayload;
 			return {
 				ok: true,
 				feeCode,
@@ -65,7 +66,9 @@ export const actions = {
 					? 'Timbre aprobado. Ya puedes ver el QR y la planilla.'
 					: 'Timbre solicitado. El QR y la planilla aparecen cuando administración apruebe el pago.',
 				stamp: stamp ? visible : null,
-				qrDataUrl: released ? await stampQrDataUrl(qrPayload) : null
+				qrDataUrl: released
+					? await stampQrDataUrl(`${url.origin}/timbres/consulta/${stamp.uuid}`)
+					: null
 			};
 		} catch {
 			return fail(503, { feeCode, message: 'No se pudo contactar la API. Vuelve a intentar.' });

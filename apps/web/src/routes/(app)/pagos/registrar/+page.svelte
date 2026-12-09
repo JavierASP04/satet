@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { TAX_TYPES, VENEZUELAN_BANKS } from '@satet/shared';
 	import Alert from '#lib/components/Alert.svelte';
+	import BankPicker from '#lib/components/BankPicker.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Form from '#lib/components/Form.svelte';
 	import Screen from '#lib/components/Screen.svelte';
@@ -43,15 +44,12 @@
 				label: `${account.bankName} · ${account.accountNumber}`
 			}))
 	);
-	const bankOptions = $derived([
-		{ value: '', label: 'Elige el banco' },
-		...(data.banks?.length ? data.banks : VENEZUELAN_BANKS)
-			.filter((bank) => bank.isActive !== false)
-			.map((bank) => ({
-				value: bank.code,
-				label: `${bank.code} · ${bank.shortName}`
-			}))
-	]);
+	const originBankLabel = $derived.by(() => {
+		const bank = (data.banks?.length ? data.banks : VENEZUELAN_BANKS).find(
+			(item) => item.code === originBankCode
+		);
+		return bank ? `${bank.code} · ${bank.shortName}` : '—';
+	});
 	const accountValue = $derived(
 		accountOptions.some((option) => option.value === accountId)
 			? accountId
@@ -225,14 +223,13 @@
 								/>
 							{/if}
 							<div class="pair">
-								<SelectField
-									label="Banco de origen"
-									name="originBankCode"
-									required
-									options={bankOptions}
-									value={originBankCode}
-									onchange={(event) => (originBankCode = event.currentTarget.value)}
-								/>
+								<div class="bank">
+									<BankPicker
+										banks={data.banks?.length ? data.banks : VENEZUELAN_BANKS}
+										value={originBankCode}
+										onchange={(code) => (originBankCode = code)}
+									/>
+								</div>
 								<TextField
 									label="Referencia"
 									name="bankReferenceNumber"
@@ -324,7 +321,7 @@
 						</div>
 						<div>
 							<dt>Banco de origen</dt>
-							<dd>{bankOptions.find((option) => option.value === originBankCode)?.label || '—'}</dd>
+							<dd>{originBankLabel}</dd>
 						</div>
 						<div>
 							<dt>Referencia</dt>
@@ -382,6 +379,10 @@
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 0.75rem;
+	}
+
+	.bank {
+		grid-column: 1 / -1;
 	}
 
 	.file {

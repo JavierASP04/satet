@@ -40,5 +40,7 @@ export const handle = async ({ event, resolve }) => {
 
 	const page = await resolve(event);
 	applyWebSecurityHeaders(page.headers);
+	const type = page.headers.get('content-type') ?? '';
+	if (type.includes('text/html')) page.headers.set('Cache-Control', 'no-store');
 	return page;
 };

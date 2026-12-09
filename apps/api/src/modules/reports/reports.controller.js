@@ -6,7 +6,7 @@ import { formatFixed } from '../../lib/present.js';
 import { sendPdf } from '../../lib/planilla.js';
 import { renderManagementPdf, renderStampPdf } from './reports.pdf.js';
 
-/** Ramos de la especificación, en ese orden. La cifra de cada uno sale de los pagos. */
+/** Ramos de la especificación, en ese orden. */
 const BRANCHES = [
 	{ taxType: 'MINERO', label: 'Minería' },
 	{ taxType: 'UN_POR_MIL', label: '1x1000' },
@@ -14,6 +14,60 @@ const BRANCHES = [
 ];
 
 const VERIFIED = `status = 'VERIFICADO' AND verified_at IS NOT NULL`;
+
+/**
+ * Lo recaudado: pagos verificados y obligaciones ya aprobadas que no tienen
+ * un pago verificado asociado. Así no se cuenta dos veces la misma plata.
+ */
+const COLLECTED = `
+	SELECT tax_type, amount_paid_ved, verified_at
+	FROM (
+		SELECT tax_type::text, amount_paid_ved, verified_at
+		FROM payments
+		WHERE status = 'VERIFICADO' AND verified_at IS NOT NULL
+		UNION ALL
+		SELECT 'MINERO'::text, d.total_ved, COALESCE(d.resolved_at, d.declaration_date)
+		FROM mining_declarations d
+		WHERE d.status = 'VERIFICADO'
+		  AND NOT EXISTS (
+			SELECT 1 FROM payments p
+			WHERE p.status = 'VERIFICADO'
+			  AND p.related_kind = 'MINING_DECLARATION'
+			  AND p.related_id = d.id
+		  )
+		UNION ALL
+		SELECT 'UN_POR_MIL'::text, f.total_tax_ved, COALESCE(f.resolved_at, f.created_at)
+		FROM one_per_thousand_filings f
+		WHERE f.status = 'VERIFICADO'
+		  AND NOT EXISTS (
+			SELECT 1 FROM payments p
+			WHERE p.status = 'VERIFICADO'
+			  AND p.related_kind = 'ONE_PER_THOUSAND_FILING'
+			  AND p.related_id = f.id
+		  )
+		UNION ALL
+		SELECT 'MINERO'::text, r.amount_ved, COALESCE(r.resolved_at, r.created_at)
+		FROM mining_royalties r
+		WHERE r.status = 'VERIFICADO'
+		  AND r.payment_form IS DISTINCT FROM 'ESPECIE'
+		  AND NOT EXISTS (
+			SELECT 1 FROM payments p
+			WHERE p.status = 'VERIFICADO'
+			  AND p.related_kind = 'MINING_ROYALTY'
+			  AND p.related_id = r.id
+		  )
+		UNION ALL
+		SELECT 'TIMBRE_FISCAL'::text, s.amount_ved, COALESCE(s.resolved_at, s.created_at)
+		FROM electronic_stamps s
+		WHERE s.status IN ('ACTIVO', 'CONSUMIDO')
+		  AND NOT EXISTS (
+			SELECT 1 FROM payments p
+			WHERE p.status = 'VERIFICADO'
+			  AND p.related_kind = 'ELECTRONIC_STAMP'
+			  AND (p.related_id = s.id OR p.related_id::text = s.uuid_code)
+		  )
+	) collected
+`;
 
 const GRAINS = new Set(['hour', 'day', 'week', 'fortnight', 'month', 'year']);
 
@@ -86,7 +140,7 @@ function rangeClause(range, params) {
 }
 
 /**
- * Recaudación ya registrada: pagos verificados.
+ * Recaudación ya registrada: pagos verificados y obligaciones aprobadas.
  * El mes es el calendario de America/Caracas de verified_at.
  * @param {{ grain?: string | null, from?: string | null, to?: string | null }} [range]
  */
@@ -103,14 +157,14 @@ export async function loadRevenueSummary(range = { grain: null, from: null, to: 
 	const [total, byType, byMonth, byBucket, stamps] = await Promise.all([
 		pool.query(
 			`SELECT COALESCE(SUM(amount_paid_ved), 0)::text AS total_ved
-			 FROM payments
-			 WHERE ${VERIFIED}${totalWhere}`,
+			 FROM (${COLLECTED}) collected
+			 WHERE TRUE${totalWhere}`,
 			totalParams
 		),
 		pool.query(
 			`SELECT tax_type, SUM(amount_paid_ved)::text AS total_ved
-			 FROM payments
-			 WHERE ${VERIFIED}${typeWhere}
+			 FROM (${COLLECTED}) collected
+			 WHERE TRUE${typeWhere}
 			 GROUP BY tax_type`,
 			typeParams
 		),
@@ -118,8 +172,8 @@ export async function loadRevenueSummary(range = { grain: null, from: null, to: 
 			`SELECT to_char(timezone('America/Caracas', verified_at), 'YYYY-MM') AS month,
 			        tax_type,
 			        SUM(amount_paid_ved)::text AS total_ved
-			 FROM payments
-			 WHERE ${VERIFIED}${monthWhere}
+			 FROM (${COLLECTED}) collected
+			 WHERE TRUE${monthWhere}
 			 GROUP BY 1, 2
 			 ORDER BY 1, 2`,
 			monthParams
@@ -128,8 +182,8 @@ export async function loadRevenueSummary(range = { grain: null, from: null, to: 
 			`SELECT ${bucketExpr(range.grain)} AS bucket,
 			        tax_type,
 			        SUM(amount_paid_ved)::text AS total_ved
-			 FROM payments
-			 WHERE ${VERIFIED}${bucketWhere}
+			 FROM (${COLLECTED}) collected
+			 WHERE TRUE${bucketWhere}
 			 GROUP BY 1, 2
 			 ORDER BY 1, 2`,
 			bucketParams
@@ -340,8 +394,11 @@ async function loadStampReport(range) {
 		),
 		getPool().query(
 			`SELECT COALESCE(SUM(amount_paid_ved), 0)::text AS total_ved
-			 FROM payments
-			 WHERE ${payParts.join(' AND ')}`,
+			 FROM (${COLLECTED}) collected
+			 WHERE tax_type = 'TIMBRE_FISCAL'${payParts
+					.filter((part) => part !== `tax_type = 'TIMBRE_FISCAL'` && part !== VERIFIED)
+					.map((part) => ` AND ${part}`)
+					.join('')}`,
 			payParams
 		)
 	]);

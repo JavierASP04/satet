@@ -188,7 +188,7 @@
 <Screen
 	module="07"
 	title="Dashboard"
-	description="Lo recaudado en bolívares. Solo cuentan los pagos que tesorería ya verificó."
+	description="Lo recaudado en bolívares. Entran los pagos verificados y las obligaciones ya aprobadas."
 	ready
 >
 	<div class="stack">
@@ -206,7 +206,7 @@
 						{:else}
 							Todavía no hay pagos verificados en este corte.
 						{/if}
-						El pendiente y el rechazado no entran. La fecha es la de Caracas, al conciliar.
+						El pendiente y el rechazado no entran. La fecha es la de Caracas.
 					</p>
 				</div>
 					<form

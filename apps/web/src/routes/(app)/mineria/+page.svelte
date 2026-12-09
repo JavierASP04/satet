@@ -1,6 +1,7 @@
 <script>
 	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import ViewLink from '#lib/components/ViewLink.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import { ACTIVITY_LABELS, STATUS_LABELS, money, periodLabel, volume } from '#lib/mining.js';
@@ -125,7 +126,7 @@
 								</span>
 							</td>
 							<td class="open">
-								<Button href={`/mineria/${declaration.id}`}>Ver</Button>
+								<ViewLink href={`/mineria/${declaration.id}`} />
 							</td>
 						</tr>
 					{/each}
@@ -296,12 +297,6 @@
 	@media (max-width: 800px) {
 		.board {
 			grid-template-columns: 1fr;
-		}
-
-		.open {
-			position: sticky;
-			right: 0;
-			background: var(--surface);
 		}
 
 		.figure {

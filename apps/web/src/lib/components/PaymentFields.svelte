@@ -1,22 +1,14 @@
 <script>
 	import { VENEZUELAN_BANKS } from '@satet/shared';
+	import BankPicker from '#lib/components/BankPicker.svelte';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import TextField from '#lib/components/TextField.svelte';
 
 	let { accounts = [], banks = null, reference = '', accountId = '', originBankCode = '' } = $props();
 	let selectedId = $state(accountId);
-	let selectedBank = $state(originBankCode);
 	let copied = $state(false);
 
-	const bankOptions = $derived([
-		{ value: '', label: 'Elige el banco' },
-		...(banks?.length ? banks : VENEZUELAN_BANKS)
-			.filter((bank) => bank.isActive !== false)
-			.map((bank) => ({
-				value: bank.code,
-				label: `${bank.code} · ${bank.shortName}`
-			}))
-	]);
+	const bankList = $derived(banks?.length ? banks : VENEZUELAN_BANKS);
 
 	const options = $derived(
 		accounts.map((account) => ({
@@ -49,14 +41,7 @@
 			maxlength="100"
 			value={reference}
 		/>
-		<SelectField
-			label="Banco de origen"
-			name="originBankCode"
-			required
-			options={bankOptions}
-			value={selectedBank}
-			onchange={(event) => (selectedBank = event.currentTarget.value)}
-		/>
+		<BankPicker banks={bankList} value={originBankCode} />
 		{#if options.length === 0}
 			<p class="warn">No hay una cuenta institucional activa para este tributo.</p>
 		{:else}

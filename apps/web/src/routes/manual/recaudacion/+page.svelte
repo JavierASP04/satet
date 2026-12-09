@@ -49,7 +49,7 @@
 <section id="tablero">
 	<h2>Tablero</h2>
 	<p>
-		El tablero suma solo los pagos ya verificados, en bolívares, con la fecha de Caracas al conciliar. Separa minería, 1 por mil y timbres. Arriba se cambia el corte: hora, día, semana, quincena, mes o año, y se puede acotar con fechas.
+		El tablero suma, en bolívares, los pagos ya verificados y las obligaciones ya aprobadas. Si una obligación ya tiene un pago verificado, entra una sola vez. Separa minería, 1 por mil y timbres. Arriba se cambia el corte: hora, día, semana, quincena, mes o año, y se puede acotar con fechas.
 	</p>
 	<p>
 		También cuenta los timbres vendidos, los contribuyentes atendidos y lo recaudado en timbres. No compara contra una meta y no incluye lo pendiente ni lo rechazado.

@@ -4,7 +4,7 @@
 # En Coolify hay que definir, sin commitear los valores:
 #   POSTGRES_PASSWORD
 #   JWT_SECRET                 32 caracteres o más
-#   WEB_ORIGIN                 dirección pública https de la web
+#   WEB_ORIGIN                 https://satet.me  (o https://www.satet.me si esa es la entrada)
 #   SESSION_COOKIE_SECURE      true si la entrada es https
 # API_URL ya apunta a la API dentro de esta red. Redis no hace falta para arrancar.
 

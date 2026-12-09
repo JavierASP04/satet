@@ -1,7 +1,6 @@
 <script>
 	import { enhance } from '$app/forms';
 	import Alert from '#lib/components/Alert.svelte';
-	import Button from '#lib/components/Button.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import Placeholder from '#lib/components/Placeholder.svelte';
 	import Screen from '#lib/components/Screen.svelte';
@@ -69,11 +68,17 @@
 								<div class="actions">
 									<form method="POST" action="?/approve" use:enhance use:confirmSubmit>
 										<input type="hidden" name="id" value={taxpayer.id} />
-										<Button>Aprobar</Button>
+										<button class="decide ok" type="submit" aria-label="Aprobar">
+											<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+											<span>Aprobar</span>
+										</button>
 									</form>
 									<form method="POST" action="?/reject" use:enhance use:confirmSubmit>
 										<input type="hidden" name="id" value={taxpayer.id} />
-										<Button variant="ghost">Rechazar y eliminar</Button>
+										<button class="decide no" type="submit" aria-label="Rechazar y eliminar">
+											<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+											<span>Rechazar</span>
+										</button>
 									</form>
 								</div>
 							</td>
@@ -220,15 +225,6 @@
 		.requests :global(td:nth-child(4))::before {
 			content: 'Registro';
 		}
-
-		.actions {
-			display: grid;
-		}
-
-		.actions form,
-		.actions :global(.btn) {
-			width: 100%;
-		}
 	}
 
 	.sub {
@@ -242,7 +238,58 @@
 		gap: 0.45rem;
 	}
 
+	.decide {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.35rem;
+		min-height: 2.5rem;
+		padding: 0.35rem 0.85rem;
+		border: 1px solid transparent;
+		border-radius: 999px;
+		font: inherit;
+		font-weight: 750;
+		cursor: pointer;
+	}
+
+	.decide svg {
+		width: 1.1rem;
+		height: 1.1rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.decide.ok {
+		background: var(--wine);
+		color: #fff;
+	}
+
+	.decide.no {
+		border-color: var(--line);
+		background: #fff;
+		color: var(--danger);
+	}
+
 	form {
 		margin: 0;
+	}
+
+	@media (max-width: 720px) {
+		.decide span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		.decide {
+			width: 2.6rem;
+			height: 2.6rem;
+			padding: 0;
+		}
 	}
 </style>

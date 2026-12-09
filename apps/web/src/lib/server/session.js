@@ -51,6 +51,8 @@ export function adoptSessionCookie(cookies, response, url) {
 export function clearSessionCookie(cookies, url) {
 	cookies.delete(DEFAULT_SESSION_COOKIE, {
 		path: '/',
+		httpOnly: true,
+		sameSite: 'lax',
 		secure: url.protocol === 'https:'
 	});
 }
