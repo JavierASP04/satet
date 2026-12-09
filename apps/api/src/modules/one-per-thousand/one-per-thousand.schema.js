@@ -11,13 +11,16 @@ const orderSchema = z.object({
 	executionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida.')
 });
 
-export const singleOrderSchema = orderSchema.extend(moneyPaymentSchema);
+const originBank = z.string().trim().min(2, 'Elige el banco de origen.').max(100).optional();
+
+export const singleOrderSchema = orderSchema.extend({ ...moneyPaymentSchema, originBank });
 
 export const batchOrdersSchema = z.object({
 	orders: z
 		.array(orderSchema)
 		.min(1, 'Agrega al menos una orden.')
 		.max(100, 'La carga acepta hasta 100 órdenes.'),
+	originBank,
 	...moneyPaymentSchema
 });
 

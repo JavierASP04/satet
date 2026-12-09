@@ -127,7 +127,13 @@
 				</p>
 				<Form method="POST" action="?/pay" enctype="multipart/form-data">
 					<input type="hidden" name="id" value={royalty.id} />
-					<PaymentFields accounts={data.accounts ?? []} />
+					<PaymentFields
+						accounts={data.accounts ?? []}
+						banks={data.banks}
+						originBankCode={form?.values?.originBankCode ?? ''}
+						reference={form?.values?.bankReferenceNumber ?? ''}
+						accountId={form?.values?.bankAccountId ?? ''}
+					/>
 					<div class="actions">
 						<Button>Registrar pago</Button>
 					</div>

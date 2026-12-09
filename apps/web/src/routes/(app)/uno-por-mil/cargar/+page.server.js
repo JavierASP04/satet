@@ -1,17 +1,18 @@
 import { fail } from '@sveltejs/kit';
 import { apiFetch, readApiError } from '#lib/server/api.js';
-import { readVoucherField, text } from '#lib/server/payment.js';
+import { loadOriginBanks, originBankFrom, readVoucherField, text } from '#lib/server/payment.js';
 import { sessionHeaders } from '#lib/server/session.js';
 
 export const load = async ({ fetch, cookies, parent }) => {
 	const { taxpayer } = await parent();
-	if (!taxpayer?.isApproved) return { accounts: [] };
+	const banks = await loadOriginBanks(fetch, cookies);
+	if (!taxpayer?.isApproved) return { accounts: [], banks };
 	const response = await apiFetch(fetch, '/bank-accounts?taxType=UN_POR_MIL', {
 		headers: sessionHeaders(cookies)
 	});
-	if (!response.ok) return { accounts: [] };
+	if (!response.ok) return { accounts: [], banks };
 	const body = await response.json();
-	return { accounts: body.accounts ?? [] };
+	return { accounts: body.accounts ?? [], banks };
 };
 
 /**
@@ -54,11 +55,17 @@ export const actions = {
 			executedAmountVed: text(data, 'executedAmountVed'),
 			executionDate: text(data, 'executionDate'),
 			bankReferenceNumber: text(data, 'bankReferenceNumber'),
-			bankAccountId: text(data, 'bankAccountId')
+			bankAccountId: text(data, 'bankAccountId'),
+			originBankCode: text(data, 'originBankCode')
 		};
+		const origin = originBankFrom(data);
 		const voucherRead = await readVoucherField(data);
-		if (voucherRead.error) {
-			return fail(400, { mode: 'single', values, message: voucherRead.error });
+		if (!origin || voucherRead.error) {
+			return fail(400, {
+				mode: 'single',
+				values,
+				message: voucherRead.error || 'Elige el banco de origen.'
+			});
 		}
 
 		let response;
@@ -73,6 +80,7 @@ export const actions = {
 					executionDate: values.executionDate,
 					bankReferenceNumber: values.bankReferenceNumber,
 					bankAccountId: values.bankAccountId,
+					originBank: origin.label,
 					voucher: voucherRead.voucher
 				})
 			});
@@ -109,16 +117,18 @@ export const actions = {
 		);
 		const values = {
 			bankReferenceNumber: text(data, 'bankReferenceNumber'),
-			bankAccountId: text(data, 'bankAccountId')
+			bankAccountId: text(data, 'bankAccountId'),
+			originBankCode: text(data, 'originBankCode')
 		};
+		const origin = originBankFrom(data);
 		const voucherRead = await readVoucherField(data);
 
-		if (filled.length === 0 || voucherRead.error) {
+		if (filled.length === 0 || !origin || voucherRead.error) {
 			return fail(400, {
 				mode: 'batch',
 				orders,
 				values,
-				message: voucherRead.error || 'Agrega al menos una orden.'
+				message: voucherRead.error || (!origin ? 'Elige el banco de origen.' : 'Agrega al menos una orden.')
 			});
 		}
 
@@ -136,6 +146,7 @@ export const actions = {
 					})),
 					bankReferenceNumber: values.bankReferenceNumber,
 					bankAccountId: values.bankAccountId,
+					originBank: origin.label,
 					voucher: voucherRead.voucher
 				})
 			});

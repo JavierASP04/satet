@@ -44,6 +44,7 @@
 					</p>
 				</div>
 			</section>
+			<div class="requests">
 			<DataTable>
 				<thead>
 					<tr>
@@ -80,6 +81,7 @@
 					{/each}
 				</tbody>
 			</DataTable>
+			</div>
 		{/if}
 	</div>
 </Screen>
@@ -147,6 +149,85 @@
 	@media (max-width: 800px) {
 		.board {
 			grid-template-columns: 1fr;
+		}
+
+		.figure {
+			min-height: 0;
+			padding: 1rem 1.05rem;
+		}
+
+		.amount {
+			font-size: 2.4rem;
+		}
+	}
+
+	@media (max-width: 720px) {
+		.requests :global(.wrap) {
+			overflow: visible;
+			border: 0;
+			border-radius: 0;
+			background: transparent;
+			box-shadow: none;
+		}
+
+		.requests :global(table),
+		.requests :global(tbody) {
+			display: block;
+		}
+
+		.requests :global(thead) {
+			display: none;
+		}
+
+		.requests :global(tr) {
+			display: grid;
+			gap: 0.45rem;
+			margin-bottom: 0.75rem;
+			padding: 0.95rem 1rem;
+			border: 1px solid var(--line);
+			border-radius: 1.15rem;
+			background: var(--surface);
+			box-shadow: 0 10px 24px rgb(15 46 34 / 0.05);
+		}
+
+		.requests :global(td) {
+			display: block;
+			padding: 0;
+			border: 0;
+			background: transparent;
+		}
+
+		.requests :global(td:nth-child(2))::before,
+		.requests :global(td:nth-child(3))::before,
+		.requests :global(td:nth-child(4))::before {
+			display: block;
+			margin-bottom: 0.1rem;
+			color: var(--muted);
+			font-size: 0.68rem;
+			font-weight: 700;
+			letter-spacing: 0.06em;
+			text-transform: uppercase;
+		}
+
+		.requests :global(td:nth-child(2))::before {
+			content: 'RIF';
+		}
+
+		.requests :global(td:nth-child(3))::before {
+			content: 'Correo';
+		}
+
+		.requests :global(td:nth-child(4))::before {
+			content: 'Registro';
+		}
+
+		.actions {
+			display: grid;
+		}
+
+		.actions form,
+		.actions :global(.btn) {
+			width: 100%;
 		}
 	}
 

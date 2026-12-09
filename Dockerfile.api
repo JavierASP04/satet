@@ -11,6 +11,9 @@ RUN npm ci --omit=dev
 
 COPY packages/shared packages/shared
 COPY apps/api apps/api
+# La planilla lee estos archivos junto al código. La imagen de la API no copia apps/web.
+COPY apps/web/static/satet-sidebar.png apps/web/static/satet-sidebar.png
+COPY apps/web/static/gobernacion-blanco.png apps/web/static/gobernacion-blanco.png
 COPY database/schema.sql database/schema.sql
 COPY database/seeds/dev.sql database/seeds/dev.sql
 

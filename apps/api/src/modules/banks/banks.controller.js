@@ -296,7 +296,7 @@ export async function verifyPayment(req, res) {
 	await ensureBanks();
 	const pool = getPool();
 	const { rows } = await pool.query(
-		`SELECT p.id, p.bank_reference_number, p.origin_bank, p.origin_bank_code,
+		`SELECT p.id, p.bank_reference_number, p.origin_bank,
 		        to_char(p.payment_date, 'YYYY-MM-DD') AS payment_date,
 		        p.amount_paid_ved::text AS amount_paid_ved,
 		        b.account_number, b.bank_name, b.bank_code, b.holder_rif
@@ -309,9 +309,9 @@ export async function verifyPayment(req, res) {
 	if (!payment) throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'No se encontró el pago.');
 
 	const receiver = String(payment.bank_code || String(payment.account_number).slice(0, 4)).trim();
-	const origin =
-		payment.origin_bank_code ||
-		(CODE.test(String(payment.origin_bank).slice(0, 4)) ? String(payment.origin_bank).slice(0, 4) : '');
+	const origin = CODE.test(String(payment.origin_bank).slice(0, 4))
+		? String(payment.origin_bank).slice(0, 4)
+		: '';
 
 	const outcome = await consultReceiver(pool, receiver, {
 		cedulaPagador: req.body.payerId.toUpperCase(),

@@ -124,7 +124,9 @@
 									{STATUS_LABELS[declaration.status] ?? declaration.status}
 								</span>
 							</td>
-							<td><a href="/mineria/{declaration.id}">Ver</a></td>
+							<td class="open">
+								<Button href={`/mineria/${declaration.id}`}>Ver</Button>
+							</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -287,9 +289,19 @@
 		color: var(--danger);
 	}
 
+	.open {
+		white-space: nowrap;
+	}
+
 	@media (max-width: 800px) {
 		.board {
 			grid-template-columns: 1fr;
+		}
+
+		.open {
+			position: sticky;
+			right: 0;
+			background: var(--surface);
 		}
 
 		.figure {

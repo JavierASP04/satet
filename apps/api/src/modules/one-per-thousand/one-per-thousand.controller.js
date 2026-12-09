@@ -198,13 +198,14 @@ async function createOrders(req, orders) {
 		const account = await requireBankAccount(client, req.body.bankAccountId, TAX_TYPES.UN_POR_MIL);
 		const filing = await client.query(
 			`INSERT INTO one_per_thousand_filings (
-				taxpayer_id, bank_reference_number, bank_account_id,
+				taxpayer_id, bank_reference_number, origin_bank, bank_account_id,
 				voucher_file_name, voucher_media_type, voucher_content
-			) VALUES ($1, $2, $3, $4, $5, $6)
+			) VALUES ($1, $2, $3, $4, $5, $6, $7)
 			RETURNING id`,
 			[
 				taxpayer.id,
 				req.body.bankReferenceNumber,
+				req.body.originBank ?? null,
 				account.id,
 				voucher.fileName,
 				voucher.mediaType,
@@ -348,7 +349,7 @@ export async function resolveFiling(req, res) {
 export async function downloadPdf(req, res) {
 	const { rows } = await getPool().query(
 		`SELECT f.id, f.status, f.total_tax_ved::text AS total_tax_ved, f.bank_reference_number,
-		        t.company_name, t.rif_number, t.user_id, b.bank_name, b.account_number
+		        f.origin_bank, t.company_name, t.rif_number, t.user_id, b.bank_name, b.account_number
 		 FROM one_per_thousand_filings f
 		 JOIN taxpayers t ON t.id = f.taxpayer_id
 		 JOIN bank_accounts b ON b.id = f.bank_account_id
@@ -385,6 +386,7 @@ export async function downloadPdf(req, res) {
 			['Contribuyente', filing.company_name],
 			['RIF', filing.rif_number],
 			['Referencia bancaria', filing.bank_reference_number],
+			['Banco de origen', filing.origin_bank || '—'],
 			['Cuenta', `${filing.bank_name} · ${groupedAccount(filing.account_number)}`],
 			['Estado', 'Aprobada']
 		],

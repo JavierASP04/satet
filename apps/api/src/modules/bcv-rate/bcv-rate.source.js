@@ -6,12 +6,14 @@ import { bcvQuoteSchema } from './bcv-rate.schema.js';
 
 /**
  * El sitio del BCV presenta un certificado de Sectigo pero no envía el intermedio
- * "Sectigo Public Server Authentication CA DV R36" (válido hasta 2036-03-21,
- * SHA-256 8C:54:C3:34:B6:6B:A4:E4:26:77:2A:F4:A3:F9:13:6C:19:A1:AE:C7:29:FD:B2:8C:53:5C:07:A5:A4:EF:22:E0).
- * Se confía en ese intermedio público junto con las raíces del sistema. No se desactiva la verificación TLS.
+ * que firmó la hoja: "Sectigo Public Server Authentication CA OV R36"
+ * (válido hasta 2036-03-21,
+ * SHA-256 65:42:D1:76:BE:D5:0F:19:3C:0C:E2:97:AE:44:EC:D8:A0:A8:6B:EC:2E:DE:68:27:69:34:40:59:B4:E7:85:30).
+ * El intermedio DV R36 ya no firma *.bcv.org.ve. Se confía en el OV público
+ * junto con las raíces del sistema. No se desactiva la verificación TLS.
  */
 const ISSUER_PEM = readFileSync(
-	new URL('./certs/sectigo-public-server-authentication-ca-dv-r36.pem', import.meta.url),
+	new URL('./certs/sectigo-public-server-authentication-ca-ov-r36.pem', import.meta.url),
 	'utf8'
 );
 

@@ -21,7 +21,7 @@ const ZONE = 'America/Caracas';
 
 const HEADER = `
 	d.id, d.taxpayer_id, d.period_year, d.period_month, d.total_ved::text AS total_ved,
-	d.is_extemporaneous, d.bank_reference_number, d.declaration_date, d.status, d.rejection_reason
+	d.is_extemporaneous, d.bank_reference_number, d.origin_bank, d.declaration_date, d.status, d.rejection_reason
 `;
 
 /** @param {Date} [now] */
@@ -225,9 +225,9 @@ export async function createDeclaration(req, res) {
 		const inserted = await client.query(
 			`INSERT INTO mining_declarations (
 				taxpayer_id, period_year, period_month, total_ved, is_extemporaneous,
-				bank_reference_number, bank_account_id, voucher_file_name, voucher_media_type, voucher_content,
+				bank_reference_number, origin_bank, bank_account_id, voucher_file_name, voucher_media_type, voucher_content,
 				status
-			) VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, $9, 'PENDIENTE')
+			) VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, $9, $10, 'PENDIENTE')
 			RETURNING id`,
 			[
 				taxpayer.id,
@@ -235,6 +235,7 @@ export async function createDeclaration(req, res) {
 				body.periodMonth,
 				late,
 				body.bankReferenceNumber,
+				body.originBank ?? null,
 				account.id,
 				voucher.fileName,
 				voucher.mediaType,
@@ -463,6 +464,7 @@ export async function downloadPdf(req, res) {
 			['RIF', declaration.rifNumber],
 			['Período', `${declaration.periodMonth}/${declaration.periodYear}`],
 			['Referencia bancaria', declaration.bankReferenceNumber],
+			['Banco de origen', declaration.originBank || '—'],
 			['Cuenta', `${row.bank_name} ${row.account_number}`],
 			['Estado', 'Aprobada']
 		],

@@ -1,3 +1,7 @@
+import { VENEZUELAN_BANKS, bankLabel } from '@satet/shared';
+import { apiFetch } from './api.js';
+import { sessionHeaders } from './session.js';
+
 const MEDIA_TYPES = {
 	'image/jpeg': 'image/jpeg',
 	'image/jpg': 'image/jpeg',
@@ -8,6 +12,29 @@ const MEDIA_TYPES = {
 /** @param {FormData} data @param {string} name */
 export function text(data, name) {
 	return String(data.get(name) ?? '').trim();
+}
+
+/**
+ * Banco desde el que salió la transferencia. El código es el del select;
+ * la etiqueta es la que se guarda (empieza por los 4 dígitos).
+ * @param {FormData} data
+ */
+export function originBankFrom(data) {
+	const code = text(data, 'originBankCode');
+	const label = bankLabel(code);
+	return label ? { code, label } : null;
+}
+
+/** @param {typeof fetch} fetch @param {import('@sveltejs/kit').Cookies} cookies */
+export async function loadOriginBanks(fetch, cookies) {
+	try {
+		const response = await apiFetch(fetch, '/banks', { headers: sessionHeaders(cookies) });
+		if (!response.ok) return VENEZUELAN_BANKS.map((bank) => ({ ...bank, isActive: true }));
+		const body = await response.json();
+		return body.banks?.length ? body.banks : VENEZUELAN_BANKS.map((bank) => ({ ...bank, isActive: true }));
+	} catch {
+		return VENEZUELAN_BANKS.map((bank) => ({ ...bank, isActive: true }));
+	}
 }
 
 /**

@@ -56,7 +56,9 @@
 										En término
 									{/if}
 								</td>
-								<td><a href="/mineria/{declaration.id}">Revisar</a></td>
+								<td class="open">
+									<Button href={`/mineria/${declaration.id}`}>Ver</Button>
+								</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -140,5 +142,17 @@
 		display: grid;
 		gap: 0.45rem;
 		margin: 0 0 0.45rem;
+	}
+
+	.open {
+		white-space: nowrap;
+	}
+
+	@media (max-width: 800px) {
+		.open {
+			position: sticky;
+			right: 0;
+			background: var(--surface);
+		}
 	}
 </style>

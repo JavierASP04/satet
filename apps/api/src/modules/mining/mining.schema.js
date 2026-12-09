@@ -23,6 +23,7 @@ export const createDeclarationSchema = z
 		materialType: z.string().trim().min(1).max(100).optional(),
 		volumeCubicMeters: z.number().positive().max(9999999999.99).optional(),
 		commercialValuePerUnit: z.number().positive().max(9999999999.99).optional(),
+		originBank: z.string().trim().min(2, 'Elige el banco de origen.').max(100).optional(),
 		...moneyPaymentSchema
 	})
 	.superRefine((body, ctx) => {
