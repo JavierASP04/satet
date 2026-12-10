@@ -22,27 +22,31 @@
 		<Button href={data.backHref} variant="ghost">{data.backLabel}</Button>
 	</header>
 
-	<p class="kicker">Gobernación del Estado Trujillo</p>
-	<h1>{current.title}</h1>
-	<p class="lede">{current.lede}</p>
+	{#key page.url.pathname}
+		<div class="screen-in">
+			<p class="kicker">Gobernación del Estado Trujillo</p>
+			<h1>{current.title}</h1>
+			<p class="lede">{current.lede}</p>
 
-	{#if data.ownManual && data.ownManual !== page.url.pathname}
-		<p class="yours">
-			<a href={data.ownManual}>Abrir el manual de tu rol</a>
-		</p>
-	{/if}
+			{#if data.ownManual && data.ownManual !== page.url.pathname}
+				<p class="yours">
+					<a href={data.ownManual}>Abrir el manual de tu rol</a>
+				</p>
+			{/if}
 
-	<nav class="books" aria-label="Manuales">
-		{#each MANUALS as manual (manual.href)}
-			<a href={manual.href} aria-current={manual.href === current.href ? 'page' : undefined}>
-				{manual.label}
-			</a>
-		{/each}
-	</nav>
+			<nav class="books" aria-label="Manuales">
+				{#each MANUALS as manual (manual.href)}
+					<a href={manual.href} aria-current={manual.href === current.href ? 'page' : undefined}>
+						{manual.label}
+					</a>
+				{/each}
+			</nav>
 
-	<article>
-		{@render children()}
-	</article>
+			<article>
+				{@render children()}
+			</article>
+		</div>
+	{/key}
 </div>
 
 <style>
