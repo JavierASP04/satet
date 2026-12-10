@@ -219,7 +219,11 @@
 		</header>
 
 		<main>
-			{@render children()}
+			{#key page.url.pathname}
+				<div class="screen-in">
+					{@render children()}
+				</div>
+			{/key}
 		</main>
 	</div>
 	<ConfirmDecision />
