@@ -1,12 +1,15 @@
 <script>
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { APP_NAME, ROLE_LABELS } from '@satet/shared';
+	import { APP_NAME, PERMISSIONS, ROLE_LABELS, hasPermission } from '@satet/shared';
+	import Calculator from '#lib/components/Calculator.svelte';
 	import Notifications from '#lib/components/Notifications.svelte';
 	import ConfirmDecision from '#lib/components/ConfirmDecision.svelte';
 	import { homeFor, visibleNavigation } from '#lib/navigation.js';
 
 	let { data, children } = $props();
+	const canCalculate = $derived(hasPermission(data.user.role, PERMISSIONS.DASHBOARD_POA));
+	let calcOpen = $state(false);
 	const groups = $derived(visibleNavigation(data.user.role));
 	const home = $derived(homeFor(data.user.role));
 	let forced = $state(/** @type {Record<string, boolean>} */ ({}));
@@ -137,6 +140,17 @@
 			{/each}
 			</nav>
 			<div class="side-foot">
+				{#if canCalculate}
+					<button
+						type="button"
+						onclick={() => {
+							menuOpen = false;
+							calcOpen = true;
+						}}
+					>
+						Calculadora
+					</button>
+				{/if}
 				<a href="/manual">Manual</a>
 				<form method="POST" action="/salir" use:enhance={leave}>
 					<button type="submit">Cerrar sesión</button>
@@ -165,6 +179,25 @@
 			</div>
 			<Notifications items={data.notifications ?? []} account={data.user.id} />
 			<div class="session-actions">
+				{#if canCalculate}
+					<button
+						class="tool"
+						type="button"
+						aria-label="Calculadora"
+						onclick={() => {
+							menuOpen = false;
+							calcOpen = true;
+						}}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<rect x="5" y="3.5" width="14" height="17" rx="2" />
+							<path d="M8 7.5h8" />
+							<path d="M8 12h.01M12 12h.01M16 12h.01" />
+							<path d="M8 16h.01M12 16h.01M16 16h.01" />
+						</svg>
+						<span>Calculadora</span>
+					</button>
+				{/if}
 				<a class="tool manual" href="/manual" aria-label="Manual">
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						<path d="M5 4.5h9.5A3.5 3.5 0 0 1 18 8v11.5H8.5A3.5 3.5 0 0 0 5 23Z" />
@@ -190,6 +223,9 @@
 		</main>
 	</div>
 	<ConfirmDecision />
+	{#if canCalculate}
+		<Calculator rates={data.rates ?? []} bind:open={calcOpen} />
+	{/if}
 </div>
 
 <style>
