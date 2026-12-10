@@ -5,7 +5,6 @@
 	import Button from '#lib/components/Button.svelte';
 	import Form from '#lib/components/Form.svelte';
 	import NaturalFileFields from '#lib/components/NaturalFileFields.svelte';
-	import PropertyList from '#lib/components/PropertyList.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import TextAreaField from '#lib/components/TextAreaField.svelte';
@@ -36,19 +35,6 @@
 		PERSONA_NATURAL: 'Solicita timbres fiscales cuando el expediente está aprobado.'
 	};
 
-	const account = $derived([
-		['Correo', data.user.email],
-		['Rol', ROLE_LABELS[data.user.role] ?? data.user.role]
-	]);
-
-	const staffAccount = $derived([
-		...account,
-		['Estado', data.user.isActive ? 'Activa' : 'Inactiva'],
-		['Alta', when(data.user.createdAt)],
-		['Actualización', when(data.user.updatedAt)],
-		['Identificador', data.user.id]
-	]);
-
 	const accessGroups = $derived(
 		visibleNavigation(data.user.role)
 			.map((group) => ({
@@ -77,6 +63,34 @@
 	const editable = $derived(Boolean(data.taxpayer) && !data.taxpayer.isApproved);
 
 	const naturalAccount = $derived(data.user.role === ROLES.PERSONA_NATURAL);
+
+	const displayName = $derived.by(() => {
+		const taxpayer = data.taxpayer;
+		if (!taxpayer) return data.user.email;
+		if (data.user.role === ROLES.PERSONA_NATURAL) {
+			const name = [taxpayer.givenNames, taxpayer.surnames].filter(Boolean).join(' ').trim();
+			return name || taxpayer.companyName || data.user.email;
+		}
+		return taxpayer.companyName || data.user.email;
+	});
+	const initial = $derived(String(displayName || data.user.email).slice(0, 1).toUpperCase());
+	const fileRows = $derived(rows.filter(([label]) => label !== 'Expediente'));
+	const staffMeta = $derived([
+		['Alta', when(data.user.createdAt)],
+		['Actualización', when(data.user.updatedAt)],
+		['Identificador', data.user.id]
+	]);
+
+	/** @param {string} label */
+	function spans(label) {
+		return (
+			label === 'Dirección fiscal' ||
+			label === 'Identificador' ||
+			label === 'Razón social' ||
+			label === 'Denominación comercial' ||
+			label === 'Representante legal'
+		);
+	}
 
 	/** @param {string | null | undefined} value */
 	function birthLabel(value) {
@@ -168,20 +182,59 @@
 			<Alert tone={form.ok ? 'ok' : 'danger'}>{form.message}</Alert>
 		{/if}
 
-		{#if data.taxpayer && !editable}
-			<div class="pair">
-				<PropertyList title="Cuenta" rows={account} />
-				<PropertyList title="Expediente" {rows} />
+		<section class="identity">
+			<div class="who">
+				<span class="avatar" aria-hidden="true">{initial}</span>
+				<div>
+					<p class="kicker">{ROLE_LABELS[data.user.role] ?? data.user.role}</p>
+					<h2>{displayName}</h2>
+					{#if displayName !== data.user.email}
+						<p class="mail">{data.user.email}</p>
+					{/if}
+				</div>
 			</div>
+			<div class="badges">
+				{#if data.taxpayer}
+					<span class="pill" class:ok={data.taxpayer.isApproved} class:wait={!data.taxpayer.isApproved}>
+						{data.taxpayer.isApproved ? 'Expediente aprobado' : 'Expediente pendiente'}
+					</span>
+				{:else}
+					<span class="pill" class:ok={data.user.isActive} class:wait={!data.user.isActive}>
+						{data.user.isActive ? 'Cuenta activa' : 'Cuenta inactiva'}
+					</span>
+				{/if}
+			</div>
+		</section>
+
+		{#if data.taxpayer && !editable}
+			<section class="sheet">
+				<h3>Expediente</h3>
+				<dl class="facts">
+					{#each fileRows as [label, value] (label)}
+						<div class:wide={spans(label)}>
+							<dt>{label}</dt>
+							<dd>{value}</dd>
+						</div>
+					{/each}
+				</dl>
+			</section>
 			<p class="lock">El expediente ya fue aprobado y no se puede modificar.</p>
-		{:else if data.taxpayer}
-			<PropertyList title="Cuenta" rows={account} />
 		{/if}
 
 		{#if !data.taxpayer}
-			<PropertyList title="Cuenta" rows={staffAccount} />
+			<section class="sheet">
+				<h3>Cuenta</h3>
+				<dl class="facts">
+					{#each staffMeta as [label, value] (label)}
+						<div class:wide={spans(label)}>
+							<dt>{label}</dt>
+							<dd>{value}</dd>
+						</div>
+					{/each}
+				</dl>
+			</section>
 			<section class="editor">
-				<h2>Accesos</h2>
+				<h3>Accesos</h3>
 				<p class="hint">
 					{roleSummaries[data.user.role] ??
 						'Cuenta institucional, sin expediente de contribuyente.'}
@@ -201,7 +254,7 @@
 			</section>
 		{:else if editable}
 			<section class="editor">
-				<h2>Expediente</h2>
+				<h3>Expediente</h3>
 				<p class="hint">Puedes corregir estos datos hasta que Recaudación apruebe el expediente.</p>
 				<Form
 					method="POST"
@@ -284,8 +337,7 @@
 					/>
 					{/if}
 					<div class="actions">
-						<Button disabled={submitting}>{submitting ? 'Guardando…' : 'Guardar expediente'}</Button
-						>
+						<Button disabled={submitting}>{submitting ? 'Guardando…' : 'Guardar expediente'}</Button>
 					</div>
 				</Form>
 			</section>
@@ -296,34 +348,163 @@
 <style>
 	.stack {
 		display: grid;
-		gap: 0.85rem;
+		gap: 0.9rem;
+		min-width: 0;
 	}
 
-	.pair {
-		display: grid;
-		grid-template-columns: minmax(16rem, 0.8fr) minmax(18rem, 1.2fr);
-		gap: 0.85rem;
-		align-items: start;
-	}
-
+	.identity,
+	.sheet,
 	.editor {
-		padding: 1.2rem 1.3rem 1.3rem;
 		border: 1px solid var(--line);
 		border-radius: 1.5rem;
 		background: var(--surface);
 		box-shadow: 0 12px 32px rgb(15 46 34 / 0.06);
 	}
 
-	h2 {
+	.identity {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem 1.25rem;
+		padding: 1.15rem 1.2rem;
+		background:
+			radial-gradient(420px 140px at 0% 0%, rgb(255 255 255 / 0.08), transparent 60%),
+			var(--wine-deep);
+		color: #fff;
+	}
+
+	.who {
+		display: flex;
+		align-items: center;
+		gap: 0.9rem;
+		min-width: 0;
+	}
+
+	.avatar {
+		display: grid;
+		flex: none;
+		width: 3.1rem;
+		height: 3.1rem;
+		place-items: center;
+		border-radius: 999px;
+		background: #fff;
+		color: var(--wine-deep);
+		font-size: 1.25rem;
+		font-weight: 750;
+	}
+
+	.kicker,
+	.mail {
 		margin: 0;
-		font-size: 1.3rem;
+	}
+
+	.kicker {
+		color: var(--sidebar-muted);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.identity h2 {
+		margin: 0.15rem 0 0.1rem;
+		font-size: clamp(1.35rem, 4vw, 1.85rem);
+		overflow-wrap: anywhere;
+	}
+
+	.mail {
+		color: var(--sidebar-muted);
+		font-size: 0.92rem;
+		overflow-wrap: anywhere;
+	}
+
+	.badges {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+
+	.pill {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2rem;
+		padding: 0.25rem 0.75rem;
+		border-radius: 999px;
+		background: rgb(255 255 255 / 0.14);
+		font-size: 0.82rem;
+		font-weight: 700;
+	}
+
+	.pill.ok {
+		background: #e7f6ee;
+		color: var(--ok);
+	}
+
+	.pill.wait {
+		background: var(--warning-soft);
+		color: var(--warning);
+	}
+
+	.sheet,
+	.editor {
+		padding: 1.15rem 1.2rem 1.25rem;
+	}
+
+	h3 {
+		margin: 0;
+		font-size: 1.25rem;
+	}
+
+	.facts {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.7rem;
+		margin: 0.9rem 0 0;
+	}
+
+	.facts div {
+		display: grid;
+		gap: 0.2rem;
+		min-width: 0;
+		padding: 0.75rem 0.85rem;
+		border: 1px solid var(--line);
+		border-radius: 1rem;
+		background: #f7fbf8;
+	}
+
+	.facts .wide {
+		grid-column: 1 / -1;
+	}
+
+	dt {
+		color: var(--muted);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	dd {
+		margin: 0;
+		font-size: 1.02rem;
+		font-weight: 650;
+		overflow-wrap: anywhere;
 	}
 
 	.hint,
 	.lock {
-		margin: 0.45rem 0 0;
+		margin: 0.55rem 0 0;
 		color: var(--muted);
 		font-size: 0.95rem;
+	}
+
+	.lock {
+		padding: 0.8rem 0.95rem;
+		border: 1px solid var(--line);
+		border-radius: 1rem;
+		background: var(--wine-soft);
+		color: var(--wine-dark);
 	}
 
 	.editor :global(form) {
@@ -336,14 +517,21 @@
 
 	.access {
 		display: grid;
-		gap: 0.9rem;
+		gap: 0.95rem;
 		margin: 1rem 0 0;
 		padding: 0;
 		list-style: none;
 	}
 
+	.access li {
+		display: grid;
+		gap: 0.45rem;
+		padding-top: 0.85rem;
+		border-top: 1px solid var(--line);
+	}
+
 	.access p {
-		margin: 0 0 0.4rem;
+		margin: 0;
 		color: var(--muted);
 		font-size: 0.72rem;
 		font-weight: 700;
@@ -358,11 +546,11 @@
 	}
 
 	.links a {
-		padding: 0.35rem 0.75rem;
+		padding: 0.45rem 0.8rem;
 		border-radius: 999px;
 		background: var(--wine-soft);
 		color: var(--wine-dark);
-		font-size: 0.88rem;
+		font-size: 0.92rem;
 		font-weight: 650;
 		text-decoration: none;
 	}
@@ -372,9 +560,33 @@
 		color: #fff;
 	}
 
-	@media (max-width: 860px) {
-		.pair {
+	@media (max-width: 720px) {
+		.identity,
+		.sheet,
+		.editor {
+			padding: 1rem;
+			border-radius: 1.2rem;
+		}
+
+		.who {
+			align-items: flex-start;
+		}
+
+		.facts {
 			grid-template-columns: 1fr;
+		}
+
+		.facts .wide {
+			grid-column: auto;
+		}
+
+		.actions :global(.btn) {
+			width: 100%;
+		}
+
+		.links a {
+			flex: 1 1 auto;
+			text-align: center;
 		}
 	}
 </style>
